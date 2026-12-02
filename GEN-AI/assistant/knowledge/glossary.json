@@ -1,0 +1,125 @@
+[
+  {
+    "id": "status_kas",
+    "title": "Glosarium: status kas",
+    "keywords": [
+      "status",
+      "sehat",
+      "waspada",
+      "kritis",
+      "belum",
+      "ambang",
+      "batas",
+      "70%",
+      "90%",
+      "rasio"
+    ],
+    "intents": [
+      "tanya_status_kas",
+      "prediksi_status"
+    ],
+    "content": "Ambang status kesehatan arus kas Gain Circle Coffee dihitung dari rasio pengeluaran terhadap omzet: Sehat jika rasio <= 70%, Waspada jika rasio > 70% sampai 90%, dan Kritis jika rasio > 90%. Jika omzet nol atau data belum lengkap, status berlabel 'belum' (Belum ada data) dan asisten tidak boleh menebak angka."
+  },
+  {
+    "id": "rasio_pengeluaran",
+    "title": "Glosarium: rasio pengeluaran",
+    "keywords": [
+      "rasio",
+      "outflow",
+      "inflow",
+      "omzet",
+      "pemasukan",
+      "pengeluaran",
+      "bandingkan",
+      "minggu",
+      "bulan",
+      "periode",
+      "tren"
+    ],
+    "intents": [
+      "bandingkan_periode",
+      "tanya_status_kas"
+    ],
+    "content": "Rasio pengeluaran adalah total pengeluaran (outflow) dibagi total pemasukan agregat (inflow) pada periode berjalan (bulanan atau mingguan). Perbandingan antar periode melihat perubahan nominal pemasukan, pengeluaran, serta rasio periode berjalan terhadap periode sebelumnya. Bila inflow = 0, pembagian tidak dilakukan."
+  },
+  {
+    "id": "kategori_pengeluaran",
+    "title": "Glosarium: kategori pengeluaran",
+    "keywords": [
+      "kategori",
+      "bahan",
+      "baku",
+      "gaji",
+      "upah",
+      "sewa",
+      "utilitas",
+      "marketing",
+      "event",
+      "peralatan",
+      "perawatan",
+      "lainnya",
+      "terbesar"
+    ],
+    "intents": [
+      "tanya_kategori",
+      "tanya_status_kas"
+    ],
+    "content": "Pengeluaran operasional Gain Circle Coffee dikelompokkan menjadi 6 kategori baku: Bahan baku (kopi, susu, sirup, cup), Gaji & upah, Sewa & utilitas (listrik, air, internet), Marketing & event, Peralatan & perawatan, serta Lainnya. Kategori dengan porsi terbesar biasanya menjadi pendorong utama kenaikan rasio."
+  },
+  {
+    "id": "faktor_shap",
+    "title": "Glosarium: faktor SHAP",
+    "keywords": [
+      "shap",
+      "faktor",
+      "penyebab",
+      "utama",
+      "kontribusi",
+      "pemicu",
+      "pengaruh",
+      "model"
+    ],
+    "intents": [
+      "tanya_shap",
+      "tanya_status_kas"
+    ],
+    "content": "Nilai SHAP menjelaskan kontribusi tiap indikator terhadap klasifikasi model arus kas. Nilai SHAP positif mendorong status ke arah risiko (Waspada atau Kritis), sedangkan nilai SHAP negatif membantu menahan atau menjaga status tetap Sehat."
+  },
+  {
+    "id": "efisiensi_biaya",
+    "title": "Glosarium: efisiensi biaya",
+    "keywords": [
+      "hemat",
+      "penghematan",
+      "efisiensi",
+      "kurangi",
+      "turunkan",
+      "tekan",
+      "saran",
+      "rekomendasi",
+      "strategi",
+      "stok",
+      "pemasok"
+    ],
+    "intents": [
+      "minta_saran",
+      "prediksi_status"
+    ],
+    "content": "Langkah efisiensi praktis untuk street coffee: (1) audit pemakaian bahan baku, kurangi waste/spoilage, dan bandingkan harga pemasok; (2) evaluasi biaya marketing & event agar selaras dengan kenaikan omzet; (3) tunda pembelian peralatan non-darurat saat rasio di atas 70%; (4) jaga rasio pengeluaran <= 70% agar status tetap Sehat."
+  },
+  {
+    "id": "batasan_asisten",
+    "title": "Glosarium: batasan asisten",
+    "keywords": [
+      "batasan",
+      "topik",
+      "reservasi",
+      "meja",
+      "pelanggan",
+      "privasi",
+      "pii"
+    ],
+    "intents": [],
+    "content": "Asisten AI Gain Circle Coffee hanya membantu pemilik memahami arus kas, kategori pengeluaran, prediksi status, dan saran efisiensi berdasarkan data tercatat. Layanan ini tidak menangani pemesanan/pembatalan meja pelanggan, jadwal karyawan, maupun data pribadi pelanggan."
+  }
+]

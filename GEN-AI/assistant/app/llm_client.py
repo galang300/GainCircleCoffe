@@ -1,0 +1,67 @@
+import os
+import httpx
+
+
+class LLMUnavailableError(Exception):
+    pass
+
+
+class OpenAICompatibleClient:
+    def __init__(
+        self,
+        base_url: str | None = None,
+        api_key: str | None = None,
+        model: str | None = None,
+        timeout_seconds: float | None = None,
+        transport: httpx.AsyncBaseTransport | None = None,
+    ) -> None:
+        self.base_url = (base_url if base_url is not None else os.getenv("LLM_BASE_URL", "https://api.openai.com/v1")).rstrip("/")
+        self.api_key = api_key if api_key is not None else os.getenv("LLM_API_KEY", "")
+        self.model = model if model is not None else os.getenv("LLM_MODEL", "gpt-4o-mini")
+        env_timeout = os.getenv("LLM_TIMEOUT_SECONDS", "10")
+        self.timeout_seconds = timeout_seconds if timeout_seconds is not None else float(env_timeout)
+        self._transport = transport
+
+    async def generate(self, system_prompt: str, user_prompt: str) -> str:
+        if not self.api_key.strip():
+            raise LLMUnavailableError("LLM_API_KEY belum dikonfigurasi.")
+
+        url = f"{self.base_url}/chat/completions"
+        headers = {
+            "Authorization": f"Bearer {self.api_key}",
+            "Content-Type": "application/json",
+        }
+        payload = {
+            "model": self.model,
+            "temperature": 0.2,
+            "max_tokens": 1200,
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_prompt},
+            ],
+        }
+
+        try:
+            async with httpx.AsyncClient(
+                timeout=self.timeout_seconds,
+                transport=self._transport,
+            ) as client:
+                response = await client.post(url, headers=headers, json=payload)
+        except httpx.TimeoutException as exc:
+            raise LLMUnavailableError("Permintaan ke layanan LLM melebihi batas waktu.") from exc
+        except httpx.HTTPError as exc:
+            raise LLMUnavailableError("Gagal terhubung ke layanan LLM.") from exc
+
+        if response.status_code != 200:
+            raise LLMUnavailableError(f"Layanan LLM merespons status {response.status_code}.")
+
+        try:
+            body = response.json()
+            content = body["choices"][0]["message"]["content"]
+        except (ValueError, KeyError, IndexError, TypeError) as exc:
+            raise LLMUnavailableError("Format respons layanan LLM tidak valid.") from exc
+
+        if not isinstance(content, str) or not content.strip():
+            raise LLMUnavailableError("Layanan LLM mengembalikan jawaban kosong.")
+
+        return content.strip()
