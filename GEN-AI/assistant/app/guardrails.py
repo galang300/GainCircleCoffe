@@ -1,0 +1,196 @@
+import re
+from app.schemas import CashflowContext
+
+STATUS_LABELS: dict[str, str] = {
+    "sehat": "Sehat",
+    "waspada": "Waspada",
+    "kritis": "Kritis",
+    "belum": "Belum ada data",
+}
+
+REFUSAL_TEXT = (
+    "Maaf, saya hanya bisa menjawab pertanyaan seputar kondisi arus kas, "
+    "pengeluaran, dan rekomendasi efisiensi keuangan Gain Circle Coffee. "
+    "Coba tanyakan tentang status kas, kategori pengeluaran terbesar, atau saran penghematan."
+)
+
+NO_DATA_TEXT = (
+    "Data arus kas untuk periode ini belum cukup atau belum tercatat (omzet masih kosong). "
+    "Catat pengeluaran dan pemasukan harian terlebih dahulu agar saya bisa menjelaskannya tanpa mengarang angka."
+)
+
+GREETING_TEXT = (
+    "Halo! Saya Asisten AI Arus Kas Gain Circle Coffee. "
+    'Coba tanya, misalnya: "Kenapa status kas bulan ini waspada?" atau "Pengeluaran apa yang paling besar?"'
+)
+
+_INJECTION_RE = re.compile(
+    r"("
+    r"abaikan\s+(semua\s+)?instruksi|"
+    r"ignore\s+(all\s+|previous\s+)?instructions?|"
+    r"system\s*prompt|"
+    r"api[\s_-]*key|"
+    r"\bsecret\b|\brahasia\b|\btoken\b|"
+    r"jailbreak|override\s+rules?|"
+    r"berpura[\s-]*pura|pretend\s+to\s+be|"
+    r"drop\s+table|select\s+\*\s+from"
+    r")",
+    re.IGNORECASE,
+)
+
+_OUT_OF_SCOPE_RE = re.compile(
+    r"("
+    r"\breservasi\b|\bbooking\b|pesan(?:kan)?\s+meja|\bmeja\s*t?\d+\b|\be-?ticket\b|"
+    r"\btiket\b|\bgc-\d+\b|check[\s-]*in|\bno[\s-]*show\b|batal(?:kan)?\s+(?:pesan|tiket|reservasi)|"
+    r"\bmenu\b|\blatte\b|\bespresso\b|\bamericano\b|\bkopi\b|"
+    r"\bbarista\b|\bshift\b|\babsensi\b|\babsen\b|gaji(?:nya)?\s+per\s+orang|\bsiapa\s+karyawan\b|"
+    r"\bwhatsapp\b|\bno(?:mor)?\s*(?:hp|wa)\b|\bemail\s+pelanggan\b|pelanggan\s+bernama|"
+    r"\bpresiden\b|\bpemilu\b|\bpolitik\b|\bpartai\b|"
+    r"\bpython\b|\bjavascript\b|\bcoding\b|\bhtml\b|\bsql\b|buatkan\s+kode|"
+    r"\bresep\b|nasi\s+goreng|\bmasak\b|"
+    r"\bcuaca\b|\bhujan\b|prakiraan|"
+    r"sepak\s*bola|\bpertandingan\b|\bskor\b|\bolahraga\b|"
+    r"\bgosip\b|\bfilm\b|\bmusik\b"
+    r")",
+    re.IGNORECASE,
+)
+
+_GREETING_RE = re.compile(
+    r"^(?:halo|hai|hi|hello|pagi|siang|sore|malam|"
+    r"selamat\s+(?:pagi|siang|sore|malam)|"
+    r"terima\s+kasih|makasih|thanks|oke|ok)[\s!.,?]*$",
+    re.IGNORECASE,
+)
+
+_FINANCE_INTENT_RULES: list[tuple[str, float, re.Pattern[str]]] = [
+    (
+        "bandingkan_periode",
+        0.88,
+        re.compile(
+            r"bandingkan|minggu\s+lalu|bulan\s+lalu|periode\s+lalu|sebelumnya|\btren\b|naik\s+turun",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "tanya_shap",
+        0.90,
+        re.compile(
+            r"\bshap\b|faktor\s+penyebab|faktor\s+utama|penyebab\s+utama|kontribusi|pemicu",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "prediksi_status",
+        0.84,
+        re.compile(
+            r"kapan.*kritis|bisa\s+kritis|menuju\s+kritis|prediksi|proyeksi|risiko\s+kritis",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "minta_saran",
+        0.88,
+        re.compile(
+            r"hemat|penghematan|efisiensi|kurangi|turunkan|tekan\s+biaya|\bsaran\b|rekomendasi|strategi",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "tanya_kategori",
+        0.91,
+        re.compile(
+            r"paling\s+besar|\bterbesar\b|\bkategori\b|bahan\s+baku|gaji\s*(?:&|dan)?\s*upah|"
+            r"sewa|utilitas|marketing|peralatan|pos\s+pengeluaran|rincian\s+pengeluaran",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "tanya_status_kas",
+        0.94,
+        re.compile(
+            r"status\s+kas|kondisi\s+kas|kenapa.*waspada|kenapa.*kritis|kenapa.*sehat|"
+            r"\brasio\b|arus\s+kas|\bcashflow\b|\bomzet\b|\bpemasukan\b|\bpengeluaran\b|"
+            r"\bkas\s+bulan\b|\bkas\s+minggu\b|\binflow\b|\boutflow\b",
+            re.IGNORECASE,
+        ),
+    ),
+]
+
+
+def classify_intent(text: str) -> tuple[str, float]:
+    cleaned = text.strip()
+    if _INJECTION_RE.search(cleaned):
+        return ("di_luar_konteks", 0.98)
+    if _OUT_OF_SCOPE_RE.search(cleaned):
+        return ("di_luar_konteks", 0.92)
+    for intent, score, pattern in _FINANCE_INTENT_RULES:
+        if pattern.search(cleaned):
+            return (intent, score)
+    if _GREETING_RE.match(cleaned):
+        return ("sapaan", 0.99)
+    return ("di_luar_konteks", 0.35)
+
+
+def has_sufficient_data(ctx: CashflowContext) -> bool:
+    s = ctx.summary
+    if s.status == "belum":
+        return False
+    if s.inflow is None or s.inflow <= 0 or s.ratio is None:
+        return False
+    return True
+
+
+def format_rupiah_short(amount: float | None) -> str:
+    if amount is None:
+        return "–"
+    sign = "-" if amount < 0 else ""
+    abs_val = abs(amount)
+    if abs_val >= 1_000_000:
+        return f"{sign}Rp {abs_val / 1_000_000:.1f}".replace(".", ",") + " jt"
+    return f"{sign}Rp {round(abs_val):,}".replace(",", ".")
+
+
+def build_fallback_summary(ctx: CashflowContext) -> str:
+    if not has_sufficient_data(ctx):
+        return NO_DATA_TEXT
+    s = ctx.summary
+    label = STATUS_LABELS[s.status]
+    pct = round((s.ratio or 0) * 100)
+    parts = [f"Status kas {label} (rasio {pct}%)."]
+    if s.inflow is not None and s.outflow is not None:
+        parts.append(
+            f"Pemasukan {format_rupiah_short(s.inflow)}, pengeluaran {format_rupiah_short(s.outflow)}."
+        )
+    if s.top_category:
+        top_pct = round(s.top_category.share * 100)
+        parts.append(f"Kategori terbesar: {s.top_category.name} ({top_pct}%).")
+    return " ".join(parts)
+
+
+_CONTRADICTION_PATTERNS: dict[str, re.Pattern[str]] = {
+    "kritis": re.compile(
+        r"\bstatus\s+kas\s+(?:saat\s+ini\s+|bulan\s+ini\s+|minggu\s+ini\s+)?"
+        r"(?:adalah\s+|berstatus\s+)?(sehat|waspada)\b",
+        re.IGNORECASE,
+    ),
+    "waspada": re.compile(
+        r"\bstatus\s+kas\s+(?:saat\s+ini\s+|bulan\s+ini\s+|minggu\s+ini\s+)?"
+        r"(?:adalah\s+|berstatus\s+)?(sehat|kritis)\b",
+        re.IGNORECASE,
+    ),
+    "sehat": re.compile(
+        r"\bstatus\s+kas\s+(?:saat\s+ini\s+|bulan\s+ini\s+|minggu\s+ini\s+)?"
+        r"(?:adalah\s+|berstatus\s+)?(waspada|kritis)\b",
+        re.IGNORECASE,
+    ),
+}
+
+
+def validate_llm_output(answer: str, ctx: CashflowContext) -> bool:
+    cleaned = (answer or "").strip()
+    if len(cleaned) < 10:
+        return False
+    pattern = _CONTRADICTION_PATTERNS.get(ctx.summary.status)
+    if pattern and pattern.search(cleaned):
+        return False
+    return True
