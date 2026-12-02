@@ -18,9 +18,9 @@ Tanda: **[spec]** = ada di spesifikasi awal, **[tambahan]** = endpoint/field yan
 
 | Endpoint | Body → respons |
 |---|---|
-| `POST /auth/register` [spec] | `{name,email,phone,password}` → 201 `{email_masked, resend_in}`. 409 `EMAIL_ALREADY_REGISTERED`, 422 `fields` |
-| `POST /auth/login` [spec] | `{email,password}` → `{email_masked, resend_in}`. 401 `INVALID_CREDENTIALS` |
-| `POST /staff/auth/login` [spec] | sama; hanya akun staf/owner |
+| `POST /auth/register` [spec] | `{name,email,phone,password}` → 201 `{email_masked, resend_in}` (verifikasi email OTP). 409 `EMAIL_ALREADY_REGISTERED`, 422 `fields` |
+| `POST /auth/login` [spec] | `{email,password}` → `{token, user}` (langsung masuk jika email sudah terverifikasi, atau `{email_masked, resend_in}` jika belum verifikasi). 401 `INVALID_CREDENTIALS` |
+| `POST /staff/auth/login` [spec] | `{email,password}` → `{email_masked, resend_in}` (2FA OTP wajib untuk staf/owner). 401 `INVALID_CREDENTIALS` |
 | `POST /auth/otp/verify` · `/staff/auth/otp/verify` [spec] | `{email,code}` → `{token, user:{id,name,email,phone,role}}`. 422 `OTP_INVALID` (`meta.attempts_left`), 410 `OTP_EXPIRED`, 429 `OTP_TOO_MANY` |
 | `POST /auth/otp/resend` [spec] | `{email}` → `{resend_in}` |
 | `POST /auth/logout`, `GET /auth/me` [spec] | |
@@ -33,7 +33,8 @@ Field `demo_hint` hanya dikirim oleh mock; backend asli tidak boleh mengirimnya.
 | Endpoint | Catatan |
 |---|---|
 | `GET /tables` [spec] | `[{id, shape:'c'|'r', x, y, w, h, seats, area}]`. Koordinat pada kanvas 640×430 |
-| `GET /availability?date=&slot=` [spec] | `{tables:[{id,status:'free'|'booked'}], full}` |
+| `GET /availability?date=&slot=` [spec] | `{tables:[{id,status:'free'|'booked', display_status?}], full, is_live_slot?, live?}` |
+| `GET /events/tables` [tambahan] | Server-Sent Events (SSE) event `tables_updated` untuk pembaruan denah/reservasi real-time |
 | `GET /availability?date=` [tambahan] | `{slots:[{slot,total,free}]}` untuk menandai slot penuh di pemilih jam |
 | `POST /reservations` [spec] | Header `Idempotency-Key`. Body `{date,slot,table_id,guests,purpose,note?}` → 201 reservasi. 409 `TABLE_ALREADY_BOOKED`, 422 `fields` / `SLOT_PAST` |
 | `GET /reservations/mine?status=upcoming|history&page=` [spec] | `{items,page,page_size,total,total_pages}` |

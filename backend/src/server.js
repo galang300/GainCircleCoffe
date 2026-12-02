@@ -1,0 +1,31 @@
+import app from './app.js'
+import { env } from './config/env.js'
+import { pool } from './db/pool.js'
+import { reconcileReservationsAndTables } from './modules/reservations/reconcile.service.js'
+
+const RECONCILE_INTERVAL_MS = 30_000
+
+const server = app.listen(env.port, () => {
+  console.log(`[backend] Gain Circle API running at http://localhost:${env.port}/api/v1`)
+  reconcileReservationsAndTables().catch((err) =>
+    console.error('[reconcile] initial run error:', err.message),
+  )
+})
+
+const reconcileTimer = setInterval(() => {
+  reconcileReservationsAndTables().catch((err) =>
+    console.error('[reconcile] periodic run error:', err.message),
+  )
+}, RECONCILE_INTERVAL_MS)
+
+const shutdown = async () => {
+  console.log('[backend] shutting down...')
+  clearInterval(reconcileTimer)
+  server.close(async () => {
+    await pool.end()
+    process.exit(0)
+  })
+}
+
+process.on('SIGINT', shutdown)
+process.on('SIGTERM', shutdown)

@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useAuth } from '../app/AuthContext'
+import { homeFor } from '../app/guards'
 import Button from '../components/ui/Button'
 import { TextField } from '../components/ui/Fields'
 import { AuthSplit, DemoCreds, FormAlert, PasswordField, safeNext } from '../features/auth/AuthParts'
@@ -30,8 +31,12 @@ export default function Masuk() {
   const onSubmit = handleSubmit(async (v) => {
     setTop('')
     try {
-      await begin('customer', 'login', { email: v.email, password: v.password })
-      nav(`/verifikasi-otp${q}`)
+      const res = await begin('customer', 'login', { email: v.email, password: v.password })
+      if (res?.requiresOtp === false && res?.user) {
+        nav(next || homeFor(res.user.role), { replace: true })
+      } else {
+        nav(`/verifikasi-otp${q}`)
+      }
     } catch (x) {
       const a = toAppError(x)
       if (a.code === 'INVALID_CREDENTIALS') setError('password', { message: a.message })
@@ -63,7 +68,7 @@ export default function Masuk() {
           Masuk
         </Button>
         <p className="text-[13px] text-muted">
-          Setelah masuk, kami kirim kode OTP ke emailmu untuk keamanan.
+          Masuk dengan email dan kata sandi akunmu. Akun baru perlu verifikasi OTP saat mendaftar.
         </p>
       </form>
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t-2 border-ink pt-5">

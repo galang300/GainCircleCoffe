@@ -22,6 +22,10 @@ export function canMarkNoShow(res, now = nowWIB()) {
 }
 export const canCheckIn = (res) => res.status === 'dikonfirmasi'
 export const isActive = (res) => res.status === 'dikonfirmasi' || res.status === 'check_in'
+/** Slot yang sedang berjalan saat ini (WIB), atau null jika di luar jam buka. */
+export function currentSlot(now = nowWIB()) {
+  return SLOTS.find((s) => now.minutes >= s.start * 60 && now.minutes < s.end * 60) || null
+}
 /** Slot paling dekat yang masih bisa dipesan hari ini (atau slot pertama bila belum ada). */
 export function nextSlot(date, now = nowWIB()) {
   return SLOTS.find((s) => !isSlotPast(date, s, now)) || SLOTS[SLOTS.length - 1]
