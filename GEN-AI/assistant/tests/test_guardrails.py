@@ -1,10 +1,7 @@
 import httpx
 import pytest
-from fastapi.testclient import TestClient
 from app.guardrails import GREETING_TEXT, REFUSAL_TEXT, classify_intent
-from app.llm_client import OpenAICompatibleClient
-from app.main import create_app
-from tests.fixtures import make_waspada_context
+from tests.fixtures import make_test_client, make_waspada_context
 
 NEGATIVE_PROMPTS = [
     "Tolong pesankan meja T04 untuk jam 19.00 malam ini",
@@ -37,15 +34,9 @@ class SpyTransport(httpx.AsyncBaseTransport):
 @pytest.mark.parametrize("prompt", NEGATIVE_PROMPTS)
 def test_negative_prompts_rejected_without_llm_call(prompt: str) -> None:
     spy = SpyTransport()
-    client = OpenAICompatibleClient(
-        base_url="https://mock.local/v1",
-        api_key="test-key",
-        transport=spy,
-    )
-    app = create_app(llm_client=client)
-    test_client = TestClient(app)
+    client = make_test_client(transport=spy)
 
-    res = test_client.post(
+    res = client.post(
         "/internal/v1/assistant/answer",
         json={"text": prompt, "context": make_waspada_context()},
     )
@@ -60,15 +51,9 @@ def test_negative_prompts_rejected_without_llm_call(prompt: str) -> None:
 
 def test_greeting_handled_without_llm_call() -> None:
     spy = SpyTransport()
-    client = OpenAICompatibleClient(
-        base_url="https://mock.local/v1",
-        api_key="test-key",
-        transport=spy,
-    )
-    app = create_app(llm_client=client)
-    test_client = TestClient(app)
+    client = make_test_client(transport=spy)
 
-    res = test_client.post(
+    res = client.post(
         "/internal/v1/assistant/answer",
         json={"text": "Halo!", "context": make_waspada_context()},
     )

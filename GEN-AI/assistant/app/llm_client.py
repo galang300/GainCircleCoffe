@@ -1,9 +1,24 @@
+import math
 import os
 import httpx
+
+DEFAULT_TIMEOUT_SECONDS = 10.0
 
 
 class LLMUnavailableError(Exception):
     pass
+
+
+def _parse_timeout(raw: str | None, default: float = DEFAULT_TIMEOUT_SECONDS) -> float:
+    if raw is None or not raw.strip():
+        return default
+    try:
+        parsed = float(raw)
+    except ValueError:
+        return default
+    if not math.isfinite(parsed) or parsed <= 0:
+        return default
+    return parsed
 
 
 class OpenAICompatibleClient:
@@ -15,11 +30,15 @@ class OpenAICompatibleClient:
         timeout_seconds: float | None = None,
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
-        self.base_url = (base_url if base_url is not None else os.getenv("LLM_BASE_URL", "https://api.openai.com/v1")).rstrip("/")
+        self.base_url = (
+            base_url if base_url is not None else os.getenv("LLM_BASE_URL", "https://api.openai.com/v1")
+        ).rstrip("/")
         self.api_key = api_key if api_key is not None else os.getenv("LLM_API_KEY", "")
         self.model = model if model is not None else os.getenv("LLM_MODEL", "gpt-4o-mini")
-        env_timeout = os.getenv("LLM_TIMEOUT_SECONDS", "10")
-        self.timeout_seconds = timeout_seconds if timeout_seconds is not None else float(env_timeout)
+        if timeout_seconds is not None and math.isfinite(timeout_seconds) and timeout_seconds > 0:
+            self.timeout_seconds = timeout_seconds
+        else:
+            self.timeout_seconds = _parse_timeout(os.getenv("LLM_TIMEOUT_SECONDS"))
         self._transport = transport
 
     async def generate(self, system_prompt: str, user_prompt: str) -> str:

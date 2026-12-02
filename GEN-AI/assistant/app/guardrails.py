@@ -140,12 +140,14 @@ def has_sufficient_data(ctx: CashflowContext) -> bool:
     return True
 
 
-def _format_jt(value: float | None) -> str:
-    if value is None:
+def format_rupiah_short(amount: float | None) -> str:
+    if amount is None:
         return "–"
-    if abs(value) >= 1_000_000:
-        return f"Rp {value / 1_000_000:.1f}".replace(".", ",") + " jt"
-    return f"Rp {round(value):,}".replace(",", ".")
+    sign = "-" if amount < 0 else ""
+    abs_val = abs(amount)
+    if abs_val >= 1_000_000:
+        return f"{sign}Rp {abs_val / 1_000_000:.1f}".replace(".", ",") + " jt"
+    return f"{sign}Rp {round(abs_val):,}".replace(",", ".")
 
 
 def build_fallback_summary(ctx: CashflowContext) -> str:
@@ -156,7 +158,9 @@ def build_fallback_summary(ctx: CashflowContext) -> str:
     pct = round((s.ratio or 0) * 100)
     parts = [f"Status kas {label} (rasio {pct}%)."]
     if s.inflow is not None and s.outflow is not None:
-        parts.append(f"Pemasukan {_format_jt(s.inflow)}, pengeluaran {_format_jt(s.outflow)}.")
+        parts.append(
+            f"Pemasukan {format_rupiah_short(s.inflow)}, pengeluaran {format_rupiah_short(s.outflow)}."
+        )
     if s.top_category:
         top_pct = round(s.top_category.share * 100)
         parts.append(f"Kategori terbesar: {s.top_category.name} ({top_pct}%).")

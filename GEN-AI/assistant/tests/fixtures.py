@@ -1,3 +1,21 @@
+import httpx
+from fastapi.testclient import TestClient
+from app.llm_client import OpenAICompatibleClient
+from app.main import create_app
+
+
+def make_test_client(
+    transport: httpx.AsyncBaseTransport | None = None,
+    api_key: str = "test-key",
+) -> TestClient:
+    llm = OpenAICompatibleClient(
+        base_url="https://mock.local/v1",
+        api_key=api_key,
+        transport=transport,
+    )
+    return TestClient(create_app(llm_client=llm))
+
+
 def make_waspada_context() -> dict:
     return {
         "summary": {
@@ -29,7 +47,15 @@ def make_waspada_context() -> dict:
             {"label": "Nov", "inflow": 88_000_000, "outflow": 70_000_000},
             {"label": "Des", "inflow": 41_500_000, "outflow": 34_000_000},
         ],
-        "history": [],
+        "history": [
+            {
+                "at": "2026-11-26T08:00:00+07:00",
+                "status": "sehat",
+                "ratio": 0.66,
+                "confidence": 0.91,
+                "factor": "Omzet naik, bahan baku stabil",
+            }
+        ],
     }
 
 
