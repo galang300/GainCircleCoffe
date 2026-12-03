@@ -1,8 +1,13 @@
+import asyncio
 import json
 import httpx
 import pytest
+from fastapi.testclient import TestClient
 from app.guardrails import NO_DATA_TEXT, format_rupiah_short
 from app.llm_client import DEFAULT_TIMEOUT_SECONDS, OpenAICompatibleClient
+from app.main import create_app
+from app.schemas import AssistantRequest
+from app.service import answer_question
 from tests.fixtures import (
     make_kritis_context,
     make_no_data_context,
@@ -222,6 +227,42 @@ def test_internal_service_key_protection(monkeypatch: pytest.MonkeyPatch) -> Non
         json={"text": "Halo", "context": make_sehat_context()},
     )
     assert authorized.status_code == 200
+
+
+def test_unhandled_exception_returns_safe_500_without_leaking_details() -> None:
+    class BrokenClient(OpenAICompatibleClient):
+        async def generate(self, system_prompt: str, user_prompt: str) -> str:
+            raise RuntimeError("secret-db-detail")
+
+    app = create_app(llm_client=BrokenClient(base_url="https://mock.local/v1", api_key="test-key"))
+    client = TestClient(app, raise_server_exceptions=False)
+
+    res = client.post(
+        "/internal/v1/assistant/answer",
+        json={"text": "Kenapa status kas bulan ini waspada?", "context": make_waspada_context()},
+    )
+    assert res.status_code == 500
+    assert res.json() == {
+        "success": False,
+        "error": {"code": "SERVER_ERROR", "message": "Server sedang bermasalah."},
+    }
+    assert "secret-db-detail" not in res.text
+
+
+def test_answer_question_supports_deterministic_clock() -> None:
+    transport = CaptureTransport("Status kas Sehat dengan rasio 62%.")
+    llm = OpenAICompatibleClient(
+        base_url="https://mock.local/v1",
+        api_key="test-key",
+        transport=transport,
+    )
+    req = AssistantRequest.model_validate(
+        {"text": "Halo!", "context": make_sehat_context()}
+    )
+    result = asyncio.run(
+        answer_question(req, llm, clock=lambda: "2026-12-03T12:00:00+07:00")
+    )
+    assert result.created_at == "2026-12-03T12:00:00+07:00"
 
 
 def test_health_endpoint() -> None:

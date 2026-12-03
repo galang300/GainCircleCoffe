@@ -6,6 +6,11 @@ from pathlib import Path
 
 _KNOWLEDGE_PATH = Path(__file__).resolve().parent.parent / "knowledge" / "glossary.json"
 
+MIN_TOKEN_LENGTH = 2
+INTENT_MATCH_WEIGHT = 3.0
+KEYWORD_HIT_WEIGHT = 2.0
+CONTENT_HIT_WEIGHT = 0.5
+
 _STOPWORDS = frozenset(
     {
         "yang",
@@ -43,7 +48,7 @@ class GlossaryChunk:
 
 def tokenize(text: str) -> frozenset[str]:
     tokens = re.findall(r"[a-z0-9]+", text.lower())
-    return frozenset(t for t in tokens if len(t) > 1 and t not in _STOPWORDS)
+    return frozenset(token for token in tokens if len(token) >= MIN_TOKEN_LENGTH and token not in _STOPWORDS)
 
 
 @lru_cache(maxsize=1)
@@ -53,16 +58,16 @@ def load_glossary() -> tuple[GlossaryChunk, ...]:
 
     chunks: list[GlossaryChunk] = []
     for raw in raw_chunks:
-        kw_tokens: set[str] = set()
-        for kw in raw.get("keywords", []):
-            kw_tokens.update(tokenize(kw))
+        keyword_tokens: set[str] = set()
+        for keyword in raw.get("keywords", []):
+            keyword_tokens.update(tokenize(keyword))
         chunks.append(
             GlossaryChunk(
                 id=raw["id"],
                 title=raw["title"],
                 content=raw["content"],
                 intents=frozenset(raw.get("intents", [])),
-                keyword_tokens=frozenset(kw_tokens),
+                keyword_tokens=frozenset(keyword_tokens),
                 content_tokens=tokenize(raw.get("content", "")),
             )
         )
@@ -74,11 +79,11 @@ def retrieve(query: str, intent: str, top_k: int = 2) -> list[GlossaryChunk]:
     scored: list[tuple[float, int, GlossaryChunk]] = []
 
     for idx, chunk in enumerate(load_glossary()):
-        score = 3.0 if intent in chunk.intents else 0.0
+        score = INTENT_MATCH_WEIGHT if intent in chunk.intents else 0.0
         if query_tokens:
-            kw_hits = len(query_tokens & chunk.keyword_tokens)
+            keyword_hits = len(query_tokens & chunk.keyword_tokens)
             content_hits = len(query_tokens & chunk.content_tokens)
-            score += kw_hits * 2.0 + content_hits * 0.5
+            score += keyword_hits * KEYWORD_HIT_WEIGHT + content_hits * CONTENT_HIT_WEIGHT
         if score > 0:
             scored.append((score, -idx, chunk))
 

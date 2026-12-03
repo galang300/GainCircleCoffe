@@ -1,4 +1,5 @@
 import hmac
+import logging
 import os
 from pathlib import Path
 from typing import Any
@@ -11,6 +12,7 @@ from app.schemas import AssistantRequest
 from app.service import AIUnavailableError, answer_question
 
 APP_VERSION = "0.1.0"
+logger = logging.getLogger(__name__)
 
 load_dotenv(Path(__file__).resolve().parent.parent / ".env", override=False)
 
@@ -60,7 +62,8 @@ def create_app(llm_client: OpenAICompatibleClient | None = None) -> FastAPI:
         return _error_response(401, "UNAUTHORIZED", "Kunci layanan internal tidak valid.")
 
     @app.exception_handler(Exception)
-    async def unhandled_handler(_request: Request, _exc: Exception) -> JSONResponse:
+    async def unhandled_handler(_request: Request, exc: Exception) -> JSONResponse:
+        logger.exception("Unhandled error in cashflow assistant", exc_info=exc)
         return _error_response(500, "SERVER_ERROR", "Server sedang bermasalah.")
 
     @app.get("/health")

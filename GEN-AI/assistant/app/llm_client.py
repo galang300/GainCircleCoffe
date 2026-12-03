@@ -3,6 +3,8 @@ import os
 import httpx
 
 DEFAULT_TIMEOUT_SECONDS = 10.0
+DEFAULT_TEMPERATURE = 0.2
+DEFAULT_MAX_TOKENS = 1200
 
 
 class LLMUnavailableError(Exception):
@@ -52,8 +54,8 @@ class OpenAICompatibleClient:
         }
         payload = {
             "model": self.model,
-            "temperature": 0.2,
-            "max_tokens": 1200,
+            "temperature": DEFAULT_TEMPERATURE,
+            "max_tokens": DEFAULT_MAX_TOKENS,
             "messages": [
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": user_prompt},

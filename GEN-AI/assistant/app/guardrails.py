@@ -1,6 +1,9 @@
 import re
 from app.schemas import CashflowContext
 
+ONE_MILLION = 1_000_000
+MIN_LLM_ANSWER_CHARS = 10
+
 STATUS_LABELS: dict[str, str] = {
     "sehat": "Sehat",
     "waspada": "Waspada",
@@ -132,10 +135,10 @@ def classify_intent(text: str) -> tuple[str, float]:
 
 
 def has_sufficient_data(ctx: CashflowContext) -> bool:
-    s = ctx.summary
-    if s.status == "belum":
+    summary = ctx.summary
+    if summary.status == "belum":
         return False
-    if s.inflow is None or s.inflow <= 0 or s.ratio is None:
+    if summary.inflow is None or summary.inflow <= 0 or summary.ratio is None:
         return False
     return True
 
@@ -144,51 +147,47 @@ def format_rupiah_short(amount: float | None) -> str:
     if amount is None:
         return "–"
     sign = "-" if amount < 0 else ""
-    abs_val = abs(amount)
-    if abs_val >= 1_000_000:
-        return f"{sign}Rp {abs_val / 1_000_000:.1f}".replace(".", ",") + " jt"
-    return f"{sign}Rp {round(abs_val):,}".replace(",", ".")
+    abs_amount = abs(amount)
+    if abs_amount >= ONE_MILLION:
+        return f"{sign}Rp {abs_amount / ONE_MILLION:.1f}".replace(".", ",") + " jt"
+    return f"{sign}Rp {round(abs_amount):,}".replace(",", ".")
 
 
 def build_fallback_summary(ctx: CashflowContext) -> str:
     if not has_sufficient_data(ctx):
         return NO_DATA_TEXT
-    s = ctx.summary
-    label = STATUS_LABELS[s.status]
-    pct = round((s.ratio or 0) * 100)
-    parts = [f"Status kas {label} (rasio {pct}%)."]
-    if s.inflow is not None and s.outflow is not None:
+    summary = ctx.summary
+    label = STATUS_LABELS[summary.status]
+    ratio_pct = round((summary.ratio or 0) * 100)
+    parts = [f"Status kas {label} (rasio {ratio_pct}%)."]
+    if summary.inflow is not None and summary.outflow is not None:
         parts.append(
-            f"Pemasukan {format_rupiah_short(s.inflow)}, pengeluaran {format_rupiah_short(s.outflow)}."
+            f"Pemasukan {format_rupiah_short(summary.inflow)}, pengeluaran {format_rupiah_short(summary.outflow)}."
         )
-    if s.top_category:
-        top_pct = round(s.top_category.share * 100)
-        parts.append(f"Kategori terbesar: {s.top_category.name} ({top_pct}%).")
+    if summary.top_category:
+        top_share_pct = round(summary.top_category.share * 100)
+        parts.append(f"Kategori terbesar: {summary.top_category.name} ({top_share_pct}%).")
     return " ".join(parts)
 
 
+_STATUS_CLAIM_PREFIX = (
+    r"\bstatus\s+kas\s+(?:saat\s+ini\s+|bulan\s+ini\s+|minggu\s+ini\s+)?"
+    r"(?:adalah\s+|berstatus\s+)?"
+)
+_CONTRADICTING_STATUSES: dict[str, tuple[str, ...]] = {
+    "kritis": ("sehat", "waspada"),
+    "waspada": ("sehat", "kritis"),
+    "sehat": ("waspada", "kritis"),
+}
 _CONTRADICTION_PATTERNS: dict[str, re.Pattern[str]] = {
-    "kritis": re.compile(
-        r"\bstatus\s+kas\s+(?:saat\s+ini\s+|bulan\s+ini\s+|minggu\s+ini\s+)?"
-        r"(?:adalah\s+|berstatus\s+)?(sehat|waspada)\b",
-        re.IGNORECASE,
-    ),
-    "waspada": re.compile(
-        r"\bstatus\s+kas\s+(?:saat\s+ini\s+|bulan\s+ini\s+|minggu\s+ini\s+)?"
-        r"(?:adalah\s+|berstatus\s+)?(sehat|kritis)\b",
-        re.IGNORECASE,
-    ),
-    "sehat": re.compile(
-        r"\bstatus\s+kas\s+(?:saat\s+ini\s+|bulan\s+ini\s+|minggu\s+ini\s+)?"
-        r"(?:adalah\s+|berstatus\s+)?(waspada|kritis)\b",
-        re.IGNORECASE,
-    ),
+    status: re.compile(f"{_STATUS_CLAIM_PREFIX}({'|'.join(others)})\\b", re.IGNORECASE)
+    for status, others in _CONTRADICTING_STATUSES.items()
 }
 
 
 def validate_llm_output(answer: str, ctx: CashflowContext) -> bool:
     cleaned = (answer or "").strip()
-    if len(cleaned) < 10:
+    if len(cleaned) < MIN_LLM_ANSWER_CHARS:
         return False
     pattern = _CONTRADICTION_PATTERNS.get(ctx.summary.status)
     if pattern and pattern.search(cleaned):
