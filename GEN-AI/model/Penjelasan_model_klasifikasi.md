@@ -167,11 +167,14 @@ python app.py
 | `operating_7d_idr` | angka ≥ 0 | Biaya operasional 7 hari (Rp) |
 | `status_current_week` | teks, **opsional** | `SEHAT`, `WASPADA`, atau `KRITIS` (huruf besar/kecil bebas). Kalau tidak dikirim atau kosong, API menghitungnya dari rasio biaya ÷ pendapatan minggu ini: < 0,70 SEHAT, 0,70–0,90 WASPADA, > 0,90 KRITIS (aturan yang sama dengan dataset). |
 
-Response menyertakan `status_current_week` yang dipakai, serta `status_current_week_source` yang bernilai `input` (dikirim client) atau `dihitung_dari_rasio` (dihitung oleh API).
-
 Rumus yang dipakai API: `expense = cogs + payroll + operating`, `expense_revenue_ratio = expense ÷ revenue`, dan `net_operating_margin = revenue − expense`.
 
-**Contoh request:**
+**Input vs output, secara singkat:**
+- **Input** adalah kondisi keuangan **minggu ini**: 4 angka keuangan (wajib) dan `status_current_week` (opsional).
+- **Output (hasil prediksi)** adalah **`predicted_status_next_week`**, yaitu status **minggu depan**. Nilai ini yang dicari model dan tidak pernah dikirim oleh client.
+- `status_current_week` di response hanya **menampilkan kembali** status minggu ini yang dipakai model, baik yang dikirim client maupun yang dihitung API. Nilai ini bukan hasil prediksi.
+
+**Contoh request 1: tanpa status minggu ini (direkomendasikan)**
 ```bash
 curl -X POST http://localhost:5000/predict \
   -H "Content-Type: application/json" \
@@ -179,8 +182,7 @@ curl -X POST http://localhost:5000/predict \
         "revenue_7d_idr": 11000000,
         "cogs_7d_idr": 2400000,
         "payroll_7d_idr": 1500000,
-        "operating_7d_idr": 1300000,
-        "status_current_week": "SEHAT"
+        "operating_7d_idr": 1300000
       }'
 ```
 
@@ -188,10 +190,10 @@ curl -X POST http://localhost:5000/predict \
 ```json
 {
   "predicted_status_next_week": "SEHAT",
-  "confidence": 0.9781,
-  "probabilities": { "SEHAT": 0.9781, "WASPADA": 0.0216, "KRITIS": 0.0004 },
+  "confidence": 0.9874,
+  "probabilities": { "SEHAT": 0.9874, "WASPADA": 0.0123, "KRITIS": 0.0004 },
   "status_current_week": "SEHAT",
-  "status_current_week_source": "input",
+  "status_current_week_source": "dihitung_dari_rasio",
   "derived_features": {
     "expense_7d_idr": 5200000.0,
     "expense_revenue_ratio": 0.4727,
@@ -200,11 +202,34 @@ curl -X POST http://localhost:5000/predict \
 }
 ```
 
+| Field response | Arti |
+|---|---|
+| `predicted_status_next_week` | **Hasil prediksi**: status minggu depan |
+| `confidence` | Probabilitas kelas yang diprediksi (0–1) |
+| `probabilities` | Probabilitas ketiga kelas untuk minggu depan |
+| `status_current_week` | Status minggu ini yang dipakai sebagai input model |
+| `status_current_week_source` | `input` (dikirim client) atau `dihitung_dari_rasio` (dihitung API) |
+| `derived_features` | Total biaya, rasio biaya ÷ pendapatan, dan margin minggu ini yang dihitung API |
+
+**Contoh request 2: dengan status minggu ini**
+
+Kalau back-end sudah menyimpan status minggu ini, status itu boleh dikirim:
+```json
+{
+  "revenue_7d_idr": 11000000,
+  "cogs_7d_idr": 2400000,
+  "payroll_7d_idr": 1500000,
+  "operating_7d_idr": 1300000,
+  "status_current_week": "SEHAT"
+}
+```
+Response-nya sama, hanya `status_current_week_source` bernilai `input`.
+
 **Banyak data sekaligus:** kirim list objek. Response-nya berbentuk `{"count": n, "predictions": [...]}` dengan urutan yang sama seperti input.
 
 **Error (400)**, misalnya karena field kurang, nilai bukan angka, nilai negatif, atau status tidak dikenal:
 ```json
-{ "error": "'status_current_week' harus salah satu dari SEHAT, WASPADA, KRITIS" }
+{ "error": "'status_current_week' harus salah satu dari SEHAT, WASPADA, KRITIS atau dikosongkan" }
 ```
 
 ### 5.4 Deploy online
