@@ -176,6 +176,7 @@ Rumus yang dipakai API: `expense = cogs + payroll + operating`, `expense_revenue
 
 **Contoh request 1: tanpa status minggu ini (direkomendasikan)**
 ```bash
+# tambahan input nanti buat kontrak api ke fullstack
 curl -X POST http://localhost:5000/predict \
   -H "Content-Type: application/json" \
   -d '{
