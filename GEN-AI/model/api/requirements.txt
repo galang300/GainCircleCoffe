@@ -1,0 +1,12 @@
+# PENTING: samakan versi scikit-learn dan imbalanced-learn dengan Google Colab,
+# karena file .pkl hanya aman dimuat dengan versi yang sama.
+# Cek versinya di Colab:
+#   import sklearn, imblearn; print(sklearn.__version__, imblearn.__version__)
+# lalu ganti baris di bawah, contoh: scikit-learn==1.6.1
+flask>=3.0
+gunicorn>=22.0
+scikit-learn
+imbalanced-learn
+pandas
+numpy
+joblib
