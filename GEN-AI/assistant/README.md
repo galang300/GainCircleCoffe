@@ -4,7 +4,7 @@ Layanan FastAPI mandiri untuk **Asisten AI Arus Kas Gain Circle Coffee** (`PB-20
 
 ## Fitur Utama
 
-- **RAG Ringan Deterministik (`app/retriever.py`):** Mengambil potongan pengetahuan dari `knowledge/glossary.json` (ambang 70%/90%, 6 kategori pengeluaran, interpretasi SHAP, strategi efisiensi, batasan asisten) dan menggabungkannya dengan konteks kas aktual dari Express.
+- **RAG Ringan Deterministik (`app/retriever.py`):** Mengambil potongan pengetahuan dari `knowledge/glossary.json` (ambang 70%/90%, 6 kategori pengeluaran, model klasifikasi Random Forest `GEN-AI/model/api/app.py`, interpretasi SHAP, strategi efisiensi, batasan asisten) dan menggabungkannya dengan konteks kas aktual + opsional `context.model_prediction` langsung dari respons `POST /predict` Flask.
 - **Guardrails Berlapis (`app/guardrails.py`):**
   - Menolak *prompt injection* dan pertanyaan di luar keuangan kafe (reservasi/e-ticket, menu, jadwal/PII karyawan, politik, coding, resep, dll.) tanpa memanggil LLM (`intent: "di_luar_konteks"`).
   - Menahan klaim angka saat status `belum` / `inflow <= 0`.

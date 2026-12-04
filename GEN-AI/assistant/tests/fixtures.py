@@ -16,6 +16,28 @@ def make_test_client(
     return TestClient(create_app(llm_client=llm))
 
 
+def make_model_prediction(
+    predicted: str = "KRITIS",
+    current: str = "WASPADA",
+    margin_idr: float = 1_900_000.0,
+) -> dict:
+    predicted_key = predicted.upper()
+    other_keys = [status for status in ("SEHAT", "WASPADA", "KRITIS") if status != predicted_key]
+    probabilities = {predicted_key: 0.78, other_keys[0]: 0.04, other_keys[1]: 0.18}
+    return {
+        "predicted_status_next_week": predicted,
+        "confidence": probabilities[predicted_key],
+        "probabilities": probabilities,
+        "status_current_week": current,
+        "status_current_week_source": "dihitung_dari_rasio",
+        "derived_features": {
+            "expense_7d_idr": 9_100_000.0,
+            "expense_revenue_ratio": 0.8273,
+            "net_operating_margin_proxy_idr": margin_idr,
+        },
+    }
+
+
 def make_waspada_context() -> dict:
     return {
         "summary": {
