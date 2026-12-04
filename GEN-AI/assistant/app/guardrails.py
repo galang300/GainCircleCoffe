@@ -86,7 +86,9 @@ _FINANCE_INTENT_RULES: list[tuple[str, float, re.Pattern[str]]] = [
         "prediksi_status",
         0.84,
         re.compile(
-            r"kapan.*kritis|bisa\s+kritis|menuju\s+kritis|prediksi|proyeksi|risiko\s+kritis",
+            r"kapan.*kritis|bisa\s+kritis|menuju\s+kritis|prediksi|proyeksi|risiko\s+kritis|"
+            r"minggu\s+depan|probabilitas|peluang.*(?:sehat|waspada|kritis)|keyakinan\s+model|"
+            r"margin\s+(?:bersih|operasional)",
             re.IGNORECASE,
         ),
     ),
@@ -143,6 +145,12 @@ def has_sufficient_data(ctx: CashflowContext) -> bool:
     return True
 
 
+def format_percent(value: float | None) -> str:
+    if value is None:
+        return "–"
+    return f"{round(value * 100)}%"
+
+
 def format_rupiah_short(amount: float | None) -> str:
     if amount is None:
         return "–"
@@ -158,29 +166,42 @@ def build_fallback_summary(ctx: CashflowContext) -> str:
         return NO_DATA_TEXT
     summary = ctx.summary
     label = STATUS_LABELS[summary.status]
-    ratio_pct = round((summary.ratio or 0) * 100)
-    parts = [f"Status kas {label} (rasio {ratio_pct}%)."]
+    parts = [f"Status kas {label} (rasio {format_percent(summary.ratio)})."]
     if summary.inflow is not None and summary.outflow is not None:
         parts.append(
             f"Pemasukan {format_rupiah_short(summary.inflow)}, pengeluaran {format_rupiah_short(summary.outflow)}."
         )
     if summary.top_category:
-        top_share_pct = round(summary.top_category.share * 100)
-        parts.append(f"Kategori terbesar: {summary.top_category.name} ({top_share_pct}%).")
+        parts.append(
+            f"Kategori terbesar: {summary.top_category.name} ({format_percent(summary.top_category.share)})."
+        )
+    if ctx.model_prediction:
+        next_label = STATUS_LABELS[ctx.model_prediction.predicted_status_next_week]
+        parts.append(
+            f"Prediksi minggu depan: {next_label} (keyakinan {format_percent(ctx.model_prediction.confidence)})."
+        )
     return " ".join(parts)
 
 
-_STATUS_CLAIM_PREFIX = (
-    r"\bstatus\s+kas\s+(?:saat\s+ini\s+|bulan\s+ini\s+|minggu\s+ini\s+)?"
+_CURRENT_STATUS_CLAIM_PREFIX = (
+    r"\bstatus\s+kas\s+(?:saat\s+ini|bulan\s+ini|minggu\s+ini)\s+"
     r"(?:adalah\s+|berstatus\s+)?"
+)
+_NEXT_WEEK_STATUS_CLAIM_RE = re.compile(
+    r"\bstatus\s+kas\s+minggu\s+depan\s+(?:adalah\s+|berstatus\s+)?(sehat|waspada|kritis)\b",
+    re.IGNORECASE,
+)
+_BARE_STATUS_CLAIM_RE = re.compile(
+    r"\bstatus\s+kas\s+(?:adalah\s+|berstatus\s+)?(sehat|waspada|kritis)\b",
+    re.IGNORECASE,
 )
 _CONTRADICTING_STATUSES: dict[str, tuple[str, ...]] = {
     "kritis": ("sehat", "waspada"),
     "waspada": ("sehat", "kritis"),
     "sehat": ("waspada", "kritis"),
 }
-_CONTRADICTION_PATTERNS: dict[str, re.Pattern[str]] = {
-    status: re.compile(f"{_STATUS_CLAIM_PREFIX}({'|'.join(others)})\\b", re.IGNORECASE)
+_CURRENT_CONTRADICTION_PATTERNS: dict[str, re.Pattern[str]] = {
+    status: re.compile(f"{_CURRENT_STATUS_CLAIM_PREFIX}({'|'.join(others)})\\b", re.IGNORECASE)
     for status, others in _CONTRADICTING_STATUSES.items()
 }
 
@@ -189,7 +210,24 @@ def validate_llm_output(answer: str, ctx: CashflowContext) -> bool:
     cleaned = (answer or "").strip()
     if len(cleaned) < MIN_LLM_ANSWER_CHARS:
         return False
-    pattern = _CONTRADICTION_PATTERNS.get(ctx.summary.status)
-    if pattern and pattern.search(cleaned):
+
+    current_status = ctx.summary.status
+    current_pattern = _CURRENT_CONTRADICTION_PATTERNS.get(current_status)
+    if current_pattern and current_pattern.search(cleaned):
         return False
+
+    if ctx.model_prediction:
+        expected_next_status = ctx.model_prediction.predicted_status_next_week
+        for match in _NEXT_WEEK_STATUS_CLAIM_RE.finditer(cleaned):
+            if match.group(1).lower() != expected_next_status:
+                return False
+
+    allowed_statuses = {current_status}
+    if ctx.model_prediction:
+        allowed_statuses.add(ctx.model_prediction.predicted_status_next_week)
+
+    for match in _BARE_STATUS_CLAIM_RE.finditer(cleaned):
+        if match.group(1).lower() not in allowed_statuses:
+            return False
+
     return True

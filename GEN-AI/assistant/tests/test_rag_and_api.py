@@ -10,6 +10,7 @@ from app.schemas import AssistantRequest
 from app.service import answer_question
 from tests.fixtures import (
     make_kritis_context,
+    make_model_prediction,
     make_no_data_context,
     make_sehat_context,
     make_test_client,
@@ -263,6 +264,119 @@ def test_answer_question_supports_deterministic_clock() -> None:
         answer_question(req, llm, clock=lambda: "2026-12-03T12:00:00+07:00")
     )
     assert result.created_at == "2026-12-03T12:00:00+07:00"
+
+
+def test_model_prediction_payload_injected_and_cited() -> None:
+    transport = CaptureTransport(
+        "Status kas minggu ini Waspada, namun prediksi status kas Kritis untuk minggu depan "
+        "dengan keyakinan 78%."
+    )
+    client = make_test_client(transport=transport)
+    context = make_waspada_context()
+    context["model_prediction"] = make_model_prediction()
+
+    res = client.post(
+        "/internal/v1/assistant/answer",
+        json={
+            "text": "Bagaimana prediksi status kas minggu depan dan berapa peluang kritis?",
+            "context": context,
+        },
+    )
+    assert res.status_code == 200
+    data = res.json()["data"]
+    assert data["intent"] == "prediksi_status"
+    assert "Prediksi model mingguan (Random Forest)" in data["sources"]
+    assert "Glosarium: model prediksi kas" in data["sources"]
+
+    user_msg = transport.captured_payloads[0]["messages"][1]["content"]
+    assert "Prediksi model minggu depan (Random Forest):" in user_msg
+    assert "Sehat 4%, Waspada 18%, Kritis 78%" in user_msg
+    assert "margin operasional bersih Rp 1,9 jt" in user_msg
+
+
+def test_model_prediction_accepts_negative_operating_margin() -> None:
+    transport = CaptureTransport(
+        "Status kas saat ini Kritis dan prediksi minggu depan tetap Kritis karena margin negatif."
+    )
+    client = make_test_client(transport=transport)
+    context = make_kritis_context()
+    context["model_prediction"] = make_model_prediction(
+        predicted="KRITIS",
+        current="KRITIS",
+        margin_idr=-2_400_000.0,
+    )
+
+    res = client.post(
+        "/internal/v1/assistant/answer",
+        json={"text": "Kenapa prediksi minggu depan kritis?", "context": context},
+    )
+    assert res.status_code == 200
+    user_msg = transport.captured_payloads[0]["messages"][1]["content"]
+    assert "margin operasional bersih -Rp 2,4 jt" in user_msg
+
+
+def test_fallback_503_includes_model_prediction_summary() -> None:
+    client = make_test_client(api_key="")
+    context = make_waspada_context()
+    context["model_prediction"] = make_model_prediction(predicted="KRITIS")
+
+    res = client.post(
+        "/internal/v1/assistant/answer",
+        json={"text": "Bagaimana prediksi minggu depan?", "context": context},
+    )
+    assert res.status_code == 503
+    fallback = res.json()["error"]["meta"]["fallback"]
+    assert "Waspada" in fallback
+    assert "Prediksi minggu depan: Kritis (keyakinan 78%)" in fallback
+
+
+def test_contradiction_guard_handles_differing_current_and_next_week_status() -> None:
+    context = make_waspada_context()
+    context["model_prediction"] = make_model_prediction(predicted="KRITIS", current="WASPADA")
+
+    truthful_client = make_test_client(
+        transport=CaptureTransport(
+            "Status kas minggu ini Waspada, namun prediksi status kas Kritis untuk minggu depan."
+        )
+    )
+    ok_res = truthful_client.post(
+        "/internal/v1/assistant/answer",
+        json={"text": "Bagaimana prediksi minggu depan?", "context": context},
+    )
+    assert ok_res.status_code == 200
+
+    hallucinating_current = make_test_client(
+        transport=CaptureTransport("Status kas bulan ini adalah Sehat dan sangat aman.")
+    )
+    blocked_current = hallucinating_current.post(
+        "/internal/v1/assistant/answer",
+        json={"text": "Bagaimana prediksi minggu depan?", "context": context},
+    )
+    assert blocked_current.status_code == 503
+
+    hallucinating_next_week = make_test_client(
+        transport=CaptureTransport("Status kas minggu depan adalah Sehat meski bulan ini Waspada.")
+    )
+    blocked_next = hallucinating_next_week.post(
+        "/internal/v1/assistant/answer",
+        json={"text": "Bagaimana prediksi minggu depan?", "context": context},
+    )
+    assert blocked_next.status_code == 503
+
+
+def test_model_prediction_rejects_belum_status() -> None:
+    client = make_test_client()
+    context = make_waspada_context()
+    prediction = make_model_prediction()
+    prediction["predicted_status_next_week"] = "BELUM"
+    context["model_prediction"] = prediction
+
+    res = client.post(
+        "/internal/v1/assistant/answer",
+        json={"text": "Bagaimana prediksi minggu depan?", "context": context},
+    )
+    assert res.status_code == 422
+    assert res.json()["error"]["code"] == "VALIDATION"
 
 
 def test_health_endpoint() -> None:

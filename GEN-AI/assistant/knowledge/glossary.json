@@ -18,7 +18,7 @@
       "tanya_status_kas",
       "prediksi_status"
     ],
-    "content": "Ambang status kesehatan arus kas Gain Circle Coffee dihitung dari rasio pengeluaran terhadap omzet: Sehat jika rasio <= 70%, Waspada jika rasio > 70% sampai 90%, dan Kritis jika rasio > 90%. Jika omzet nol atau data belum lengkap, status berlabel 'belum' (Belum ada data) dan asisten tidak boleh menebak angka."
+    "content": "Ambang status kesehatan arus kas Gain Circle Coffee dihitung dari rasio pengeluaran terhadap omzet: Sehat jika rasio < 70% (atau <= 70% di keterangan tampilan), Waspada jika rasio 70% sampai 90%, dan Kritis jika rasio > 90%. Status minggu ini (status_current_week) mencerminkan kondisi berjalan, sedangkan prediksi model (predicted_status_next_week) memperkirakan risiko minggu depan. Jika omzet nol atau data belum lengkap, status berlabel 'belum' (Belum ada data)."
   },
   {
     "id": "rasio_pengeluaran",
@@ -64,7 +64,32 @@
       "tanya_kategori",
       "tanya_status_kas"
     ],
-    "content": "Pengeluaran operasional Gain Circle Coffee dikelompokkan menjadi 6 kategori baku: Bahan baku (kopi, susu, sirup, cup), Gaji & upah, Sewa & utilitas (listrik, air, internet), Marketing & event, Peralatan & perawatan, serta Lainnya. Kategori dengan porsi terbesar biasanya menjadi pendorong utama kenaikan rasio."
+    "content": "Pengeluaran operasional Gain Circle Coffee dikelompokkan menjadi 6 kategori baku: Bahan baku (dipetakan ke cogs_7d_idr pada model), Gaji & upah (dipetakan ke payroll_7d_idr), serta Sewa & utilitas, Marketing & event, Peralatan & perawatan, dan Lainnya (digabung ke operating_7d_idr). Kategori dengan porsi terbesar biasanya menjadi pendorong utama kenaikan rasio."
+  },
+  {
+    "id": "model_klasifikasi",
+    "title": "Glosarium: model prediksi kas",
+    "keywords": [
+      "prediksi",
+      "minggu",
+      "depan",
+      "model",
+      "random",
+      "forest",
+      "probabilitas",
+      "peluang",
+      "keyakinan",
+      "margin",
+      "operasional",
+      "kritis",
+      "waspada",
+      "sehat"
+    ],
+    "intents": [
+      "prediksi_status",
+      "tanya_status_kas"
+    ],
+    "content": "Model prediksi aktif menggunakan Random Forest (Tuned) yang memperkirakan status kesehatan kas minggu depan (SEHAT, WASPADA, atau KRITIS) beserta probabilitas tiap kelas. Fitur utamanya adalah rasio biaya terhadap pendapatan (expense_revenue_ratio), margin operasional bersih (net_operating_margin_proxy_idr), status minggu ini (status_current_week), dan biaya operasional 7 hari (operating_7d_idr). Pada evaluasi uji, F1 macro model adalah 0,735 dengan recall KRITIS 72,2% dan recall WASPADA 64,3% (dilatih pada data sintetis omzet mingguan Rp 4,5–15 jt)."
   },
   {
     "id": "faktor_shap",
@@ -105,7 +130,7 @@
       "minta_saran",
       "prediksi_status"
     ],
-    "content": "Langkah efisiensi praktis untuk street coffee: (1) audit pemakaian bahan baku, kurangi waste/spoilage, dan bandingkan harga pemasok; (2) evaluasi biaya marketing & event agar selaras dengan kenaikan omzet; (3) tunda pembelian peralatan non-darurat saat rasio di atas 70%; (4) jaga rasio pengeluaran <= 70% agar status tetap Sehat."
+    "content": "Langkah efisiensi praktis untuk street coffee: (1) audit pemakaian bahan baku, kurangi waste/spoilage, dan bandingkan harga pemasok; (2) evaluasi biaya marketing & event agar selaras dengan kenaikan omzet; (3) tunda pembelian peralatan non-darurat saat rasio di atas 70%; (4) jaga rasio pengeluaran < 70% agar status tetap Sehat."
   },
   {
     "id": "batasan_asisten",
