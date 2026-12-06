@@ -1,266 +1,251 @@
-# Prediksi Status Kesehatan Keuangan Mingguan Usaha F&B
+# Model Klasifikasi Status Kas Gain Circle Coffee
 
-Model machine learning yang memprediksi **status kesehatan keuangan sebuah usaha minggu depan** (`SEHAT`, `WASPADA`, atau `KRITIS`) dari data keuangan minggu ini. Model ini disajikan melalui **REST API Flask** sehingga bisa dipanggil langsung oleh back-end aplikasi.
+Model machine learning yang mengklasifikasikan **status kas periode 7 hari** menjadi `SEHAT`, `WASPADA`, atau `KRITIS` dari omzet dan pengeluaran per kategori, lalu menunjukkan **kategori pengeluaran yang paling memengaruhi** status tersebut. Model disajikan melalui **REST API FastAPI** dengan dokumentasi Swagger.
+
+> ⚠️ Data latih **sintetis** (`SIMULATED_DEMO_NOT_GAINCIRCLE`) dan aturan label 70/90 **belum disetujui owner** (`label_owner_approved = NO`). Hasil di bawah menunjukkan kelayakan pipeline, belum akurasi pada keuangan Gain Circle Coffee.
 
 ---
 
 ## 1. Permasalahan
 
-Pelaku usaha kecil seperti kafe dan warung makan sering baru sadar keuangannya bermasalah ketika biaya sudah melebihi pendapatan. Saat itu, ruang untuk bertindak (menekan biaya, mengatur stok, menunda pengeluaran) sudah sempit.
+Pencatatan pengeluaran Gain Circle Coffee masih manual, sehingga owner sulit mengetahui kapan biaya operasional mulai tidak wajar dibanding omzet dan **kategori mana** yang menjadi penyebabnya.
 
-**Pertanyaan yang dijawab model:**
-> Berdasarkan pendapatan dan biaya minggu ini, bagaimana kondisi keuangan usaha **minggu depan**?
+**Pertanyaan yang dijawab model** (Project Plan bagian B, "Model Klasifikasi Kesehatan Kas"):
+> Dari omzet dan pengeluaran per kategori dalam 7 hari, bagaimana status kas usaha, dan kategori pengeluaran apa yang paling memengaruhinya?
 
-Model bekerja sebagai **sistem peringatan dini (early warning)**. Pemilik usaha mendapat sinyal satu minggu lebih awal sehingga punya waktu untuk mengambil tindakan sebelum kondisinya menjadi kritis.
+**Jenis tugas:** klasifikasi multikelas (3 kelas). **Metrik utama:** F1 macro, target ≥ 0,85 pada data uji.
 
-**Jenis tugas:** klasifikasi multikelas (3 kelas).
-
-| Kelas | Arti | Aturan label (rasio biaya ÷ pendapatan minggu depan) |
-|---|---|---|
-| `SEHAT` | Biaya terkendali, margin aman | < 0,70 |
-| `WASPADA` | Margin menipis, perlu perhatian | 0,70 – 0,90 |
-| `KRITIS` | Biaya mendekati atau melebihi pendapatan | > 0,90 |
-
-Aturan ini tercatat di kolom `target_definition` (`NEXT_WEEK_PROVISIONAL_70_90`) dan sudah diverifikasi cocok 100% dengan data. Jadi, model sebenarnya **memperkirakan kategori rasio biaya minggu depan** dari kondisi minggu ini.
+| Kelas | Aturan label provisional (rasio pengeluaran ÷ omzet) |
+|---|---|
+| `SEHAT` | ≤ 0,70 |
+| `WASPADA` | 0,70 – 0,90 |
+| `KRITIS` | > 0,90 |
 
 ---
 
 ## 2. Data
 
-### 2.1 Sumber data
 | Item | Sumber |
 |---|---|
-| Dataset `data_model_sintetis.csv` | Disediakan oleh **tim Data Science** proyek |
-| Pola pendapatan | Pola pendapatan kedai kopi (*coffee revenue pattern*) |
-| Struktur biaya | Rasio biaya restoran dari sumber eksternal (*external restaurant cost ratio*) |
-| Persentase bahan terbuang | Estimasi *inventory waste* |
-| Pembentukan data mingguan | Simulasi bisnis dengan *seed* tetap (*seeded business simulation*) |
+| `data/data_model_sintetis.csv` | Disediakan tim Data Science proyek |
+| Pola pendapatan, struktur biaya, *inventory waste* | Simulasi bisnis dengan *seed* tetap (lihat kolom `source_data_description`) |
 
-Keterangan sumber di atas diambil dari kolom `source_data_description` pada dataset.
+- **774 baris**: 18 kafe simulasi × 43 minggu, 3 profil (`STABLE_LOW_COST`, `BORDERLINE`, `STRESSED`).
+- **Split bawaan** (`split_group`) memisahkan data **per kafe**: 12 kafe train (516 baris), 3 kafe validation (129), 3 kafe test (129). Setiap split berisi satu kafe dari tiap profil.
+- **Target:** `status_current_week`. Telah diverifikasi 100% sesuai aturan 70/90 dari komponen biaya minggu yang sama.
 
-> ⚠️ **Data ini sintetis.** Kolom `data_origin` bernilai `SIMULATED_DEMO_NOT_GAINCIRCLE`, `label_owner_approved` bernilai `NO`, dan kolom `caution` menyebutkan bahwa data dibuat untuk pengembangan pipeline, bukan kondisi keuangan pemilik usaha yang sudah diverifikasi. Hasil model menunjukkan kelayakan pendekatan, belum performa pada data usaha nyata.
+### Mengapa bukan target `target_next_week_status`?
+Dataset juga menyediakan status **minggu depan**. Target ini sudah dieksperimenkan (lihat lampiran notebook):
 
-### 2.2 Gambaran data
-- **774 baris**: 18 skenario usaha × 43 minggu (5 Januari – 26 Oktober 2026).
-- **3 profil skenario** dengan 6 usaha masing-masing: `STABLE_LOW_COST`, `BORDERLINE`, `STRESSED`.
-- **23 kolom**: angka keuangan mingguan (pendapatan, COGS, gaji, biaya operasional, dan turunannya), status minggu ini, target status minggu depan, penanda pembagian data, serta kolom metadata.
-- **Pembagian data bawaan** (`split_group`): TRAIN, VALIDATION, dan TEST. Pembagian ini dipakai apa adanya, bukan dibagi acak, karena data berbentuk deret waktu. Pembagian acak berisiko membocorkan informasi masa depan ke data latih.
-- **Distribusi target awal:** SEHAT 274 (35,4%), WASPADA 222 (28,7%), KRITIS 278 (35,9%). Data cukup seimbang.
+| Pendekatan (status minggu depan) | F1 macro test |
+|---|---|
+| Baseline tanpa ML: "minggu depan = minggu ini" | 0,736 |
+| Logistic Regression | 0,696 |
+
+Tidak ada model yang mengalahkan baseline tanpa ML, karena perubahan rasio dari minggu ke minggu di data simulasi hampir acak. Karena Project Plan meminta klasifikasi status kas dari fitur pengeluaran beserta faktor penyebabnya, target status periode berjalan yang dipakai.
 
 ---
 
-## 3. Tahapan Preprocessing
+## 3. Preprocessing & Feature Engineering
 
 | No | Tahap | Detail |
 |---|---|---|
-| 1 | Cek tipe data & missing value | Kolom teks sudah bertipe `object`, tidak ada missing value. |
-| 2 | Penanganan outlier | Metode IQR (di luar Q1 − 1,5·IQR atau Q3 + 1,5·IQR). Outlier ≤ 1,42% per kolom. Sebanyak **21 baris (2,71%)** dihapus, sehingga tersisa **753 baris**. Distribusi target setelahnya: SEHAT 35,86%, WASPADA 28,15%, KRITIS 35,99%. |
-| 3 | Pembuangan kolom tidak informatif | `scenario_id` (ID), `week_start` (tanggal), `split_group` (penanda split), dan kolom metadata bernilai konstan (`currency`, `data_origin`, `target_definition`, `source_data_description`, `label_owner_approved`, `caution`). |
-| 4 | Seleksi fitur | Korelasi Spearman terhadap target (di-*encode* SEHAT=0, WASPADA=1, KRITIS=2). Dipilih 4 fitur dengan \|r\| > 0,7 (lihat tabel di bawah). |
-| 5 | Pembagian data | Mengikuti `split_group`: **501 train, 125 validation, 127 test**. |
-| 6 | Imputasi | Median untuk fitur numerik, modus untuk fitur kategorikal (sebagai pengaman di produksi). |
-| 7 | Scaling | `StandardScaler` untuk 3 fitur numerik, karena skalanya sangat berbeda (rasio 0–1,3 vs rupiah jutaan). |
-| 8 | Encoding | `OneHotEncoder` untuk `status_current_week`, menghasilkan 3 kolom biner. Total input model: **6 kolom**. |
-| 9 | Penyeimbangan kelas | `SMOTE` di dalam `imblearn.Pipeline`, sehingga hanya aktif pada data latih di setiap fold dan tidak bocor ke data validasi. |
-
-Tahap 6–8 dibungkus dalam satu `ColumnTransformer`. *Fit* hanya dilakukan pada data train, lalu hasilnya dipakai untuk *transform* data validation dan test.
-
-**Fitur terpilih:**
-
-| Fitur | Korelasi Spearman | Makna |
-|---|---|---|
-| `expense_revenue_ratio` | 0,844 | Total biaya ÷ pendapatan minggu ini |
-| `net_operating_margin_proxy_idr` | −0,825 | Pendapatan − total biaya (Rp) |
-| `status_current_week` | 0,817 | Status minggu ini (SEHAT/WASPADA/KRITIS) |
-| `operating_7d_idr` | 0,721 | Biaya operasional 7 hari (Rp) |
-
-Fitur dengan korelasi lemah (|r| < 0,2) tidak dipakai, misalnya `revenue_7d_idr`, `payroll_7d_idr`, `cogs_7d_idr`, `week_of_year`, `payroll_due_within_7d`, `estimated_inventory_waste_pct`, dan `revenue_change_vs_previous_week`. Hasil ini menunjukkan bahwa **rasio dan selisih** antara biaya dan pendapatan lebih menentukan daripada nilai absolutnya.
+| 1 | Cek kualitas data | 0 missing value, 0 duplikat. `expense = cogs + payroll + operating` cocok 100%. |
+| 2 | Outlier | **Tidak dihapus.** Nilai ekstrem (mis. minggu gajian) adalah kejadian bisnis yang nyata, dan penghapusan akan mengubah ukuran split bawaan. |
+| 3 | Feature engineering | Proporsi tiap kategori terhadap omzet: `cogs_share` (bahan baku), `payroll_share` (gaji), `operating_share` (operasional), ditambah nominal 7 hari per kategori dan omzet. Total 7 fitur, semuanya dapat dihitung dari 4 angka input aplikasi. |
+| 4 | Fitur yang tidak dipakai | `expense_revenue_ratio` & margin (rumus label itu sendiri, sehingga faktor per kategori tidak terbaca), `status_current_week` (target), ID, tanggal, metadata. |
+| 5 | Imputasi & scaling | `SimpleImputer(median)` + `StandardScaler` di dalam `Pipeline`, sehingga di-fit ulang di setiap fold CV hanya dari data latih. |
+| 6 | Cross-validation | `GroupKFold(4)` per `scenario_id`: fold validasi selalu berisi kafe yang tidak dilihat saat latih, sama seperti split test. |
 
 ---
 
-## 4. Perbandingan Model
+## 4. Keseimbangan Kelas
 
-Tujuh algoritma dilatih dengan konfigurasi default (baseline). Tiga di antaranya kemudian di-*tuning* dengan `GridSearchCV` (10-fold, `scoring='f1_macro'`). Semua model dievaluasi dengan **metrik yang sama** pada **test set (127 data)**.
+| Kelas | Train | Validation | Test |
+|---|---|---|---|
+| SEHAT | 177 | 50 | 48 |
+| WASPADA | 146 | 31 | 43 |
+| KRITIS | 193 | 48 | 38 |
 
-**Metrik utama: F1-score macro.** Metrik ini merata-ratakan F1 ketiga kelas dengan bobot setara, sehingga kelas WASPADA yang paling sedikit tetap dinilai adil. Metrik pendukung adalah **recall KRITIS**, karena melewatkan usaha yang akan kritis adalah kesalahan paling merugikan.
+Rasio kelas terbanyak : tersedikit di train = **1,32** (ketimpangan ringan). Ditangani dengan **class weight** (`class_weight='balanced'`, atau `sample_weight` untuk XGBoost) tanpa membuat data sintetis baru. Oversampling/undersampling sempat dicoba pada eksperimen awal dan tidak memberi perbedaan berarti.
 
-| Peringkat | Model | Konfigurasi | F1 macro | Akurasi | Recall KRITIS | Recall WASPADA |
+---
+
+## 5. Perbandingan Model
+
+Semua model memakai fitur, preprocessing, dan metrik yang sama. Pemilihan model berdasarkan **F1 macro validation** (bukan test).
+
+| Model | CV F1 (mean ± std) | Val F1 macro | Val F1 kelas terendah |
+|---|---|---|---|
+| **Logistic Regression** ✅ | **0,965 ± 0,017** | **0,965** | **0,938** |
+| XGBoost | 0,961 ± 0,019 | 0,913 | 0,844 |
+| XGBoost (Tuned) | 0,961 ± 0,020 | 0,913 | 0,844 |
+| Random Forest (Tuned) | 0,909 ± 0,020 | 0,889 | 0,812 |
+| Random Forest | 0,906 ± 0,023 | 0,863 | 0,765 |
+
+**Pengaruh tuning (GridSearchCV + GroupKFold):** Random Forest naik +0,002 CV / +0,026 Val; XGBoost tidak berubah. Pola datanya sederhana (status ditentukan oleh jumlah proporsi biaya), sehingga model default sudah menangkapnya.
+
+### Hasil data uji (129 baris, 3 kafe yang belum pernah dilihat)
+
+| Model | Accuracy | Balanced Acc | F1 macro | F1 SEHAT | F1 WASPADA | F1 KRITIS |
 |---|---|---|---|---|---|---|
-| 1 | SVM | Baseline | **0,739** | **0,748** | 0,694 | 0,643 |
-| 2 | Logistic Regression | Baseline | 0,735 | 0,740 | 0,694 | **0,667** |
-| 3 | **Random Forest** | **Tuned** ✅ | 0,735 | 0,740 | **0,722** | 0,643 |
-| 4 | KNN | Tuned | 0,732 | 0,740 | **0,722** | 0,619 |
-| 5 | KNN | Baseline | 0,729 | 0,732 | 0,694 | **0,667** |
-| 6 | Random Forest | Baseline | 0,720 | 0,724 | **0,722** | 0,619 |
-| 7 | XGBoost | Tuned | 0,688 | 0,701 | **0,722** | 0,500 |
-| 8 | XGBoost | Baseline | 0,672 | 0,685 | **0,722** | 0,476 |
-| 9 | Naive Bayes | Baseline | 0,652 | 0,677 | 0,694 | 0,381 |
-| 10 | Decision Tree | Baseline | 0,647 | 0,661 | **0,722** | 0,429 |
+| **Logistic Regression** | 0,946 | 0,942 | **0,945** | 0,970 | 0,920 | 0,944 |
+| XGBoost (Tuned) | 0,946 | 0,945 | 0,946 | 0,968 | 0,923 | 0,946 |
+| Random Forest (Tuned) | 0,891 | 0,888 | 0,889 | 0,949 | 0,837 | 0,880 |
 
-**Pengaruh tuning:** Random Forest naik +0,015 (0,720 → 0,735), XGBoost +0,016 (0,672 → 0,688), dan KNN +0,003 (0,729 → 0,732).
-
-### Alasan pemilihan model: Random Forest (Tuned)
-
-1. **Performanya setara dengan model teratas.** Empat model teratas hanya berselisih maksimal 0,007 F1 macro, atau sekitar satu prediksi pada 127 data. Selisih sebesar ini tidak bermakna. Random Forest (Tuned) adalah model tuned dengan F1 tertinggi.
-2. **Recall KRITIS paling tinggi di antara model teratas** (72,2%, dibanding 69,4% pada SVM dan Logistic Regression). Untuk sistem peringatan dini, mendeteksi usaha yang akan kritis lebih penting daripada selisih akurasi yang sangat kecil.
-3. **Mudah dijelaskan.** Random Forest menyediakan *feature importance*, sehingga faktor yang paling memengaruhi prediksi bisa ditunjukkan kepada pengguna.
-4. **Kesalahan berbahaya sangat jarang.** Hanya 1 dari 36 usaha KRITIS yang diprediksi SEHAT. Kesalahan yang paling sering adalah WASPADA ↔ KRITIS (kelas yang bersebelahan), dan kesalahan ke arah KRITIS bersifat konservatif.
-
-**Confusion matrix Random Forest (Tuned), test set:**
+**Confusion matrix Logistic Regression (test):**
 
 | Aktual \ Prediksi | SEHAT | WASPADA | KRITIS |
 |---|---|---|---|
-| **SEHAT** (49) | **41** | 8 | 0 |
-| **WASPADA** (42) | 4 | **27** | 11 |
-| **KRITIS** (36) | 1 | 9 | **26** |
+| SEHAT (48) | **48** | 0 | 0 |
+| WASPADA (43) | 3 | **40** | 0 |
+| KRITIS (38) | 0 | 4 | **34** |
 
-**Temuan lain:**
-- Model sederhana (SVM, Logistic Regression, KNN) bekerja sebaik model *ensemble*. Ini menandakan hubungan antara fitur dan target cukup sederhana, sesuai dengan definisi label yang berbasis ambang rasio biaya.
-- **WASPADA adalah kelas tersulit** di semua model, karena berada di antara SEHAT dan KRITIS.
-- Decision Tree (tanpa batas kedalaman) cenderung overfitting. Naive Bayes lemah karena fitur rasio dan margin saling bergantung, sehingga melanggar asumsi independensinya.
+Ketujuh kesalahan memiliki rasio yang hanya berjarak 0,003–0,032 dari ambang 0,70/0,90. Tidak ada kesalahan SEHAT ↔ KRITIS. Akurasi per kafe: 1,000 / 0,930 / 0,907.
+
+### Uji skenario (Project Plan bagian F)
+
+| Skenario | Rasio | Seharusnya | LogReg | XGBoost | Random Forest | Faktor utama (LogReg) |
+|---|---|---|---|---|---|---|
+| Pengeluaran normal | 0,47 | SEHAT | ✅ | ✅ | ✅ | Operasional (rendah) |
+| Lonjakan bahan baku | 0,80 | WASPADA | ✅ | ✅ | ❌ | Bahan baku |
+| Lonjakan gaji | 0,84 | WASPADA | ✅ | ❌ | ❌ | Gaji & upah |
+| Pengeluaran > pemasukan | 1,13 | KRITIS | ✅ | ❌ | ❌ | Gaji & upah |
+
+### Alasan pemilihan: Logistic Regression
+1. F1 validation tertinggi (0,965), F1 kelas terendah tertinggi (0,938), dan CV paling stabil (std 0,017).
+2. **Satu-satunya model yang lolos keempat skenario uji.** Model pohon tidak bisa menebak di luar rentang data latih: di data sintetis, proporsi gaji hanya 12–17% dan rasio jarang di atas 1, sehingga lonjakan gaji tidak dikenali.
+3. Faktor penyebab mudah dijelaskan: kontribusi = (koef KRITIS − koef SEHAT) × nilai terstandardisasi, setara SHAP untuk model linear. Logistic Regression tercantum di Project Plan (bagian D) sebagai pengganti XGBoost/Random Forest.
 
 ---
 
-## 5. REST API (Flask)
+## 6. Keterbatasan
 
-### 5.1 Struktur folder
+- Label adalah rumus dari komponen biaya, sehingga model pada dasarnya **mempelajari kembali aturan 70/90**. Nilai tambahnya ada pada penjelasan kategori penyebab dan konsistensi status, bukan peramalan.
+- Data sintetis dengan variasi kategori terbatas (proporsi gaji hampir konstan 12–17%). Perlu divalidasi ulang dengan data agregat owner.
+- Kesalahan cenderung ke status yang lebih ringan saat rasio tepat di dekat ambang. API memberi peringatan jika rasio berjarak ≤ 3 poin dari ambang.
+- Prediksi status **minggu depan** belum layak dengan data ini (lihat bagian 2).
+
+---
+
+## 7. REST API (FastAPI)
+
+### Struktur folder
 ```
-model/
-├── Penjelasan_model_klasifikasi.md   # dokumen ini
-├── ILT_Supervised_Hands_on.ipynb     # notebook EDA, preprocessing, pelatihan & evaluasi
-├── data/
-│   └── data_model_sintetis.csv
+GEN-AI/model/
+├── Penjelasan_model_klasifikasi.md     # dokumen ini
+├── data/data_model_sintetis.csv
+├── notebooks/
+│   └── Model_Status_Kas_Sesuai_Project_Plan.ipynb   # EDA, preprocessing, pelatihan, evaluasi, ekspor model
 └── api/
-    ├── app.py                        # REST API Flask
-    ├── best_model_optional.pkl       # model terbaik (Random Forest Tuned)
-    ├── preprocessor_optional.pkl     # imputer + scaler + one-hot encoder
-    ├── model_info_optional.pkl       # urutan fitur & arti label 0/1/2
-    ├── requirements.txt              # daftar library
-    └── Procfile                      # perintah start untuk deploy
+    ├── app/
+    │   ├── main.py        # endpoint, error handler, Swagger
+    │   ├── schemas.py     # skema request/response (validasi + dokumentasi)
+    │   └── service.py     # muat model, hitung fitur, prediksi, faktor penyebab
+    ├── models/model_bundle.joblib   # pipeline (preprocessing + model) hasil notebook
+    ├── tests/test_api.py  # 19 uji: skenario Project Plan, BELUM_ADA_DATA, input salah, batch
+    ├── requirements.txt
+    ├── Procfile
+    ├── pytest.ini
+    └── .env.example
 ```
 
-Ketiga file `.pkl` dihasilkan oleh bagian "Simpan Model Terbaik" di notebook. Versi `scikit-learn` dan `imbalanced-learn` di `requirements.txt` harus **sama persis** dengan versi di Google Colab, karena file `.pkl` tidak dijamin bisa dimuat dengan versi lain.
-
-### 5.2 Menjalankan secara lokal
+### Menjalankan
 ```bash
-cd model/api
+cd GEN-AI/model/api
 pip install -r requirements.txt
-python app.py
-# API berjalan di http://localhost:5000
+uvicorn app.main:app --reload --port 8000   # Swagger: http://localhost:8000/docs
+pytest                                      # jalankan pengujian
 ```
 
-### 5.3 Endpoint
-
+### Endpoint
 | Method | Endpoint | Fungsi |
 |---|---|---|
-| `GET` | `/` | Info API, daftar field wajib |
-| `GET` | `/health` | Cek apakah model sudah termuat |
-| `POST` | `/predict` | Prediksi untuk satu data (objek) atau banyak data (list, maksimal 1000) |
+| GET | `/health` | Cek model termuat |
+| GET | `/model/info` | Nama & versi model, fitur, ambang, metrik test, versi library |
+| POST | `/predict` | Klasifikasi satu periode |
+| POST | `/predict/batch` | Klasifikasi banyak periode (maks. 1000) |
+| GET | `/docs` | Swagger UI (OpenAPI) |
 
-**Input** (`Content-Type: application/json`). Back-end cukup mengirim angka dasar. Rasio biaya dan margin dihitung otomatis oleh API dengan rumus yang sama seperti dataset.
-
-| Field | Tipe | Keterangan |
-|---|---|---|
-| `revenue_7d_idr` | angka > 0 | Pendapatan 7 hari terakhir (Rp) |
-| `cogs_7d_idr` | angka ≥ 0 | Biaya bahan baku / HPP 7 hari (Rp) |
-| `payroll_7d_idr` | angka ≥ 0 | Biaya gaji 7 hari (Rp) |
-| `operating_7d_idr` | angka ≥ 0 | Biaya operasional 7 hari (Rp) |
-| `status_current_week` | teks, **opsional** | `SEHAT`, `WASPADA`, atau `KRITIS` (huruf besar/kecil bebas). Kalau tidak dikirim atau kosong, API menghitungnya dari rasio biaya ÷ pendapatan minggu ini: < 0,70 SEHAT, 0,70–0,90 WASPADA, > 0,90 KRITIS (aturan yang sama dengan dataset). |
-
-Rumus yang dipakai API: `expense = cogs + payroll + operating`, `expense_revenue_ratio = expense ÷ revenue`, dan `net_operating_margin = revenue − expense`.
-
-**Input vs output, secara singkat:**
-- **Input** adalah kondisi keuangan **minggu ini**: 4 angka keuangan (wajib) dan `status_current_week` (opsional).
-- **Output (hasil prediksi)** adalah **`predicted_status_next_week`**, yaitu status **minggu depan**. Nilai ini yang dicari model dan tidak pernah dikirim oleh client.
-- `status_current_week` di response hanya **menampilkan kembali** status minggu ini yang dipakai model, baik yang dikirim client maupun yang dihitung API. Nilai ini bukan hasil prediksi.
-
-**Contoh request 1: tanpa status minggu ini (direkomendasikan)**
-```bash
-# tambahan input nanti buat kontrak api ke fullstack
-curl -X POST http://localhost:5000/predict \
-  -H "Content-Type: application/json" \
-  -d '{
-        "revenue_7d_idr": 11000000,
-        "cogs_7d_idr": 2400000,
-        "payroll_7d_idr": 1500000,
-        "operating_7d_idr": 1300000
-      }'
-```
-
-**Contoh response (200):**
+### Request `POST /predict`
 ```json
 {
-  "predicted_status_next_week": "SEHAT",
-  "confidence": 0.9874,
-  "probabilities": { "SEHAT": 0.9874, "WASPADA": 0.0123, "KRITIS": 0.0004 },
-  "status_current_week": "SEHAT",
-  "status_current_week_source": "dihitung_dari_rasio",
-  "derived_features": {
-    "expense_7d_idr": 5200000.0,
-    "expense_revenue_ratio": 0.4727,
-    "net_operating_margin_proxy_idr": 5800000.0
-  }
-}
-```
-
-| Field response | Arti |
-|---|---|
-| `predicted_status_next_week` | **Hasil prediksi**: status minggu depan |
-| `confidence` | Probabilitas kelas yang diprediksi (0–1) |
-| `probabilities` | Probabilitas ketiga kelas untuk minggu depan |
-| `status_current_week` | Status minggu ini yang dipakai sebagai input model |
-| `status_current_week_source` | `input` (dikirim client) atau `dihitung_dari_rasio` (dihitung API) |
-| `derived_features` | Total biaya, rasio biaya ÷ pendapatan, dan margin minggu ini yang dihitung API |
-
-**Contoh request 2: dengan status minggu ini**
-
-Kalau back-end sudah menyimpan status minggu ini, status itu boleh dikirim:
-```json
-{
+  "period_start": "2026-11-16",
+  "period_end": "2026-11-22",
+  "is_period_complete": true,
+  "source_type": "synthetic_demo",
   "revenue_7d_idr": 11000000,
-  "cogs_7d_idr": 2400000,
+  "cogs_7d_idr": 6000000,
   "payroll_7d_idr": 1500000,
-  "operating_7d_idr": 1300000,
-  "status_current_week": "SEHAT"
+  "operating_7d_idr": 1300000
 }
 ```
-Response-nya sama, hanya `status_current_week_source` bernilai `input`.
+Pemetaan 6 kategori aplikasi: `Bahan baku` → `cogs_7d_idr`; `Gaji & upah` → `payroll_7d_idr`; `Sewa & utilitas` + `Marketing & event` + `Peralatan & perawatan` + `Lainnya` → `operating_7d_idr`.
 
-**Banyak data sekaligus:** kirim list objek. Response-nya berbentuk `{"count": n, "predictions": [...]}` dengan urutan yang sama seperti input.
-
-**Error (400)**, misalnya karena field kurang, nilai bukan angka, nilai negatif, atau status tidak dikenal:
+### Response `200`
 ```json
-{ "error": "'status_current_week' harus salah satu dari SEHAT, WASPADA, KRITIS atau dikosongkan" }
+{
+  "status": "WASPADA",
+  "status_basis": "MODEL_CLASSIFIER_PROVISIONAL_70_90",
+  "confidence": 0.9952,
+  "probabilities": {"SEHAT": 0.0034, "WASPADA": 0.9952, "KRITIS": 0.0014},
+  "ratio": 0.8,
+  "rule_status": "WASPADA",
+  "main_factor": "Bahan baku",
+  "factors": [
+    {"category": "Bahan baku", "value": 22.7721},
+    {"category": "Gaji & upah", "value": -0.1242},
+    {"category": "Omzet", "value": -2.4555},
+    {"category": "Operasional", "value": -19.6438}
+  ],
+  "top_category": {"name": "Bahan baku", "share": 0.6818},
+  "expense_breakdown": [
+    {"category": "Bahan baku", "amount_idr": 6000000.0, "share_of_revenue": 0.5455},
+    {"category": "Gaji & upah", "amount_idr": 1500000.0, "share_of_revenue": 0.1364},
+    {"category": "Operasional", "amount_idr": 1300000.0, "share_of_revenue": 0.1182}
+  ],
+  "derived_features": {"expense_7d_idr": 8800000.0, "expense_revenue_ratio": 0.8, "net_operating_margin_proxy_idr": 2200000.0},
+  "assessment_period": "2026-11-16/2026-11-22",
+  "source_type": "synthetic_demo",
+  "model_version": "status-kas-20261206",
+  "is_production_validated": false,
+  "warnings": ["Ambang 70%/90% masih aturan contoh; belum disetujui owner."]
+}
 ```
+`factors`: positif = mendorong ke arah KRITIS, negatif = ke arah SEHAT. Dipakai untuk `GET /cashflow/shap` di Express.
 
-### 5.4 Deploy online
-API bisa di-deploy ke platform yang mendukung Python, misalnya Railway, Render, atau Hugging Face Spaces:
-1. Upload proyek (termasuk folder `model/api/` beserta ketiga file `.pkl`) ke repository GitHub.
-2. Hubungkan repository ke platform. Atur **root directory** ke `model/api`, **build command** ke `pip install -r requirements.txt`, dan **start command** ke `gunicorn app:app --bind 0.0.0.0:$PORT` (sudah tersedia di `Procfile`).
-3. Samakan versi Python platform dengan versi Google Colab (cek dengan `!python --version`).
-4. Bagikan URL publik ke tim back-end, misalnya `https://<nama-app>.up.railway.app/predict`.
+### Data belum cukup (`200`, sesuai kontrak data tim DS)
+```json
+{"status": "BELUM_ADA_DATA", "reason": "revenue_zero_needs_owner_rule", "assessment_period": null, "model_version": "status-kas-20261206"}
+```
+| `reason` | Kondisi |
+|---|---|
+| `missing_revenue_or_expense` | Omzet tidak dikirim, atau semua pengeluaran 0 |
+| `revenue_zero_needs_owner_rule` | Omzet = 0 / hari tutup (perlu aturan owner, tidak otomatis KRITIS) |
+| `period_incomplete` | `is_period_complete = false` |
+
+### Error
+| HTTP | `error.code` | Kondisi |
+|---|---|---|
+| 422 | `VALIDATION` | Field wajib hilang, angka negatif, string, atau boolean |
+| 401 | `UNAUTHORIZED` | `INTERNAL_API_KEY` diset dan header `X-Internal-Service-Key` salah |
+| 503 | `MODEL_UNAVAILABLE` | File model tidak termuat |
+
+Format: `{"success": false, "error": {"code": "...", "message": "...", "fields": {...}}}`, sama dengan layanan asisten.
+
+### Deploy
+Root directory `GEN-AI/model/api`, build `pip install -r requirements.txt`, start sesuai `Procfile`. Samakan versi `scikit-learn`/`xgboost`/`numpy` di `requirements.txt` dengan versi saat model disimpan (`GET /model/info` → `versions`).
 
 ---
 
-## 6. Keterbatasan & Pengembangan
-
-- **Data sintetis.** Performa perlu divalidasi ulang dengan data usaha nyata dan label yang disetujui pemilik usaha.
-- **Recall WASPADA masih sedang (≈64%).** Model sering menukar WASPADA dan KRITIS. Pengembangan berikutnya bisa mencoba fitur tren beberapa minggu (*lag features*), `class_weight`, atau kalibrasi ambang probabilitas.
-- **Rentang input.** Model dilatih pada usaha dengan pendapatan mingguan sekitar Rp4,5–15 juta. Prediksi untuk usaha di luar rentang ini kurang dapat diandalkan.
-
----
-
-## 7. Library yang Digunakan
+## 8. Library
 
 | Library | Kegunaan | Sumber |
 |---|---|---|
-| pandas | Manipulasi data | https://pandas.pydata.org |
-| NumPy | Komputasi numerik | https://numpy.org |
-| Matplotlib | Visualisasi | https://matplotlib.org |
-| seaborn | Visualisasi statistik (heatmap, boxplot) | https://seaborn.pydata.org |
-| scikit-learn | Preprocessing, model, tuning, evaluasi | https://scikit-learn.org |
-| imbalanced-learn | SMOTE & pipeline anti-leakage | https://imbalanced-learn.org |
-| XGBoost | Model gradient boosting | https://xgboost.readthedocs.io |
-| joblib | Menyimpan dan memuat model | https://joblib.readthedocs.io |
-| Flask | REST API | https://flask.palletsprojects.com |
-| Gunicorn | Server WSGI untuk deploy | https://gunicorn.org |
+| pandas, NumPy | Manipulasi data | https://pandas.pydata.org, https://numpy.org |
+| scikit-learn | Preprocessing, model, CV, tuning, evaluasi | https://scikit-learn.org |
+| XGBoost | Model pembanding + TreeSHAP bawaan | https://xgboost.readthedocs.io |
+| Matplotlib, seaborn | Visualisasi | https://matplotlib.org, https://seaborn.pydata.org |
+| joblib | Simpan/muat model | https://joblib.readthedocs.io |
+| FastAPI, Pydantic, Uvicorn | REST API + Swagger | https://fastapi.tiangolo.com |
+| pytest, httpx | Pengujian API | https://pytest.org |
