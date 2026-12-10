@@ -12,7 +12,7 @@ Owner memantau kesehatan arus kas (Sehat / Waspada / Kritis) dan bertanya ke asi
 |---|---|---|
 | [`frontend/`](frontend/) | Aplikasi web React: sisi pelanggan, staf, dan owner (31 layar) | Siap diintegrasikan. Berjalan penuh dengan data contoh |
 | [`backend/`](backend/) | API, basis data, autentikasi | Menunggu pengerjaan |
-| [`GEN-AI/`](GEN-AI/) | Pemodelan status kas dan asisten AI: notebook, data sintetis, model demo v0.1 | Model demo sudah ada |
+| [`GEN-AI/`](GEN-AI/) | Model klasifikasi status kas (FastAPI) dan Asisten AI Arus Kas (intent + RAG + LLM) | Terintegrasi dengan backend, lihat [`GEN-AI/README.md`](GEN-AI/README.md) |
 | [`docs/`](docs/) | Kontrak API antar-tim dan catatan keputusan | Aktif |
 
 ## Mulai cepat (frontend)

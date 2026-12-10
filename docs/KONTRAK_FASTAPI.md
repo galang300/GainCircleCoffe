@@ -1,187 +1,170 @@
-# Kontrak Internal Express ↔ Layanan ML & Asisten AI (`GEN-AI`)
+# Kontrak Internal Express ↔ Layanan GEN-AI (FastAPI)
 
-Dokumen ini mengunci batas arsitektur dan kontrak payload server-to-server antara backend **Express** (`backend/`) dengan dua layanan Python di folder `GEN-AI/`:
-1. **Layanan Klasifikasi Arus Kas (`GEN-AI/model/api/app.py`, Flask)** — memprediksi status kesehatan kas **minggu depan** (`SEHAT | WASPADA | KRITIS`) dari agregat 7 hari (`PB-18`).
-2. **Layanan Asisten RAG Arus Kas (`GEN-AI/assistant/app/main.py`, FastAPI)** — menjawab pertanyaan owner berbasis data kas aktual, hasil prediksi model, dan glosarium internal (`PB-05`, `PB-20`, `PB-29`).
+Dokumen ini mengunci batas arsitektur dan payload server-ke-server antara backend **Express** (`backend/`) dan dua layanan FastAPI di `GEN-AI/`:
 
-## Batas Arsitektur
+1. **Klasifikasi Status Kas** (`GEN-AI/model/api`, port 8000): menilai status kas periode berjalan (`SEHAT | WASPADA | KRITIS`) beserta faktor penyebab per kategori.
+2. **Asisten AI Arus Kas** (`GEN-AI/assistant`, port 8001): menjawab pertanyaan owner memakai model klasifikasi intent, RAG (FAISS), dan LLM.
 
-- **Browser → Express (`/api/v1/*`):** Express adalah satu-satunya gateway publik, penegak JWT & hak akses (`role`), serta satu-satunya penulis ke PostgreSQL (*single source of truth*).
-- **Express → Layanan Python:** Layanan ML dan Asisten AI tidak diakses langsung oleh browser dan tidak menulis ke PostgreSQL. Express menggabungkan data PostgreSQL untuk memanggil kedua layanan tersebut.
-- **Autentikasi internal (Asisten FastAPI, opsional):** Jika variabel lingkungan `INTERNAL_API_KEY` diset pada FastAPI, setiap request ke `/internal/v1/*` wajib menyertakan header `X-Internal-Service-Key: <kunci-internal>` (jika tidak cocok → `401 UNAUTHORIZED`).
+Implementasi sisi Express: `backend/src/modules/cashflow/` dan `backend/src/utils/aiClient.js`.
 
-## Kebijakan Timeout & Degradasi
+## Batas arsitektur
 
-- **Timeout di Express:** Gunakan batas waktu `5–10 detik` saat memanggil layanan ML maupun Asisten AI.
-- **Jika layanan ML mati / timeout:** Express tidak boleh crash. Endpoint `/api/v1/cashflow/summary` tetap mengembalikan data mentah `inflow`, `outflow`, dan kategori dari PostgreSQL dengan `model_error: true` (atau HTTP `503 MODEL_UNAVAILABLE`).
-- **Jika layanan LLM / RAG mati / kuota habis:** FastAPI mengembalikan HTTP `503` dengan `error.code = "AI_UNAVAILABLE"` dan `error.meta.fallback` berisi ringkasan kas deterministik tanpa LLM.
+- **Browser / Telegram → Express (`/api/v1/*`)**: Express satu-satunya gateway publik, penegak JWT dan peran (`owner`), dan satu-satunya penulis ke PostgreSQL.
+- **Express → layanan Python**: layanan Python tidak diakses browser dan tidak menulis ke PostgreSQL. Express mengagregasi data PostgreSQL lalu memanggil layanan.
+- **Autentikasi internal (opsional)**: bila `INTERNAL_API_KEY` diisi di layanan Python, request wajib membawa header `X-Internal-Service-Key` dengan nilai yang sama (`backend/.env` → `INTERNAL_API_KEY`). Salah kunci → `401 UNAUTHORIZED`.
+- **Amplop error seragam** di kedua layanan: `{ "success": false, "error": { "code", "message", "fields"?, "meta"? } }`.
+
+## Kebijakan timeout & degradasi
+
+| Kondisi | Perilaku |
+|---|---|
+| Timeout panggilan Express → Python | `AI_TIMEOUT_MS` (default 10000 ms) |
+| Layanan model mati / timeout / non-200 | `GET /cashflow/summary` tetap 200 dengan angka PostgreSQL, `model_error: true`, status dari aturan rasio 70/90, `shap: []` |
+| Omzet atau pengeluaran periode = 0 | Express **tidak memanggil** model. `status: "belum"`, `ratio/confidence/warning: null` |
+| Layanan asisten mati / timeout | `POST /assistant/messages` → `503 AI_UNAVAILABLE`, `error.meta.fallback` = ringkasan kas dari Express |
+| LLM tanpa kunci / timeout / kuota (429) / 5xx / jawaban tidak konsisten | Asisten → `503 AI_UNAVAILABLE` dengan `error.meta.fallback`; Express meneruskannya |
+| Pertanyaan kosong / > 300 karakter | `422 VALIDATION` (divalidasi di Express dan di asisten) |
 
 ---
 
-## Layanan 1 — Klasifikasi Arus Kas (`GEN-AI/model/api/app.py`, Flask)
+## Layanan 1: Klasifikasi Status Kas (`GEN-AI/model/api`)
 
-Menggunakan model **Random Forest (Tuned)** dengan 4 input keuangan 7 hari dan 1 input status opsional (lihat detail lengkap di [`../GEN-AI/model/Penjelasan_model_klasifikasi.md`](../GEN-AI/model/Penjelasan_model_klasifikasi.md)).
+Model **Logistic Regression** (`status-kas-20261206`, F1 macro uji 0,945). Detail: [`GEN-AI/model/Penjelasan_model_klasifikasi.md`](../GEN-AI/model/Penjelasan_model_klasifikasi.md). Swagger: `GET /docs`.
 
-### Pemetaan Kategori Express (6 Kategori) → Input Model (3 Biaya 7 Hari)
+### Pemetaan 6 kategori → input model
 
-| Kategori Pengeluaran di Express / Frontend | Field Input Model (`POST /predict`) |
+| Kategori pengeluaran (Express/frontend) | Field `POST /predict` |
 |---|---|
 | `Bahan baku` | `cogs_7d_idr` |
 | `Gaji & upah` | `payroll_7d_idr` |
 | `Sewa & utilitas` + `Marketing & event` + `Peralatan & perawatan` + `Lainnya` | `operating_7d_idr` |
-| Total omzet 7 hari terakhir | `revenue_7d_idr` (wajib `> 0`) |
+| Total omzet | `revenue_7d_idr` |
 
-### `GET /health` (Flask ML)
+Model dilatih dengan agregat 7 hari. Express menjumlahkan **periode berjalan** (bulan atau minggu s.d. hari ini) lalu menskalakan ke 7 hari (`× 7 / jumlah hari`) sehingga besarnya sesuai data latih; rasio dan proporsi kategori tidak berubah.
 
-```json
-{ "status": "ok", "model_loaded": true, "model": "Random Forest (Tuned)" }
-```
-
-### `POST /predict` (Flask ML)
-
-Menerima satu objek JSON (atau array JSON maksimal 1000 item).
-
-**Request Body (direkomendasikan tanpa `status_current_week` agar API menghitung dari rasio):**
+### `GET /health`
 
 ```json
-{
-  "revenue_7d_idr": 11000000,
-  "cogs_7d_idr": 2400000,
-  "payroll_7d_idr": 1500000,
-  "operating_7d_idr": 1300000
-}
+{ "status": "ok", "model_loaded": true, "model": "Logistic Regression", "model_version": "status-kas-20261206" }
 ```
 
-**Respons `200 OK`:**
+### `GET /model/info`
+
+Nama, versi, fitur, ambang, `metrics` (data uji: `f1_macro`, `accuracy`, `balanced_accuracy`, `f1_per_class`, `confusion_matrix`), dan versi library. Express memakai `metrics.f1_macro` untuk `f1` di dashboard.
+
+### `POST /predict`
+
+```json
+{ "revenue_7d_idr": 10955000, "cogs_7d_idr": 5460000, "payroll_7d_idr": 1750000, "operating_7d_idr": 1820000 }
+```
+
+Respons `200`:
 
 ```json
 {
-  "predicted_status_next_week": "SEHAT",
-  "confidence": 0.9874,
-  "probabilities": { "SEHAT": 0.9874, "WASPADA": 0.0123, "KRITIS": 0.0004 },
-  "status_current_week": "SEHAT",
-  "status_current_week_source": "dihitung_dari_rasio",
-  "derived_features": {
-    "expense_7d_idr": 5200000.0,
-    "expense_revenue_ratio": 0.4727,
-    "net_operating_margin_proxy_idr": 5800000.0
-  }
+  "status": "WASPADA",
+  "confidence": 0.9939,
+  "probabilities": { "SEHAT": 0.0021, "WASPADA": 0.9939, "KRITIS": 0.004 },
+  "ratio": 0.8243,
+  "rule_status": "WASPADA",
+  "main_factor": "Bahan baku",
+  "factors": [
+    { "category": "Bahan baku", "value": 14.68 },
+    { "category": "Gaji & upah", "value": 0.83 },
+    { "category": "Omzet", "value": -1.71 },
+    { "category": "Operasional", "value": -12.1 }
+  ],
+  "top_category": { "name": "Bahan baku", "share": 0.6047 },
+  "model_version": "status-kas-20261206"
 }
 ```
 
-**Error `400 Bad Request`:**
+Data belum cukup → `200` dengan `{"status": "BELUM_ADA_DATA", "reason": "..."}`. Error: `422 VALIDATION`, `401 UNAUTHORIZED`, `503 MODEL_UNAVAILABLE`.
 
-```json
-{ "error": "'revenue_7d_idr' harus lebih dari 0" }
-```
+### Pemetaan ke frontend (dilakukan Express)
 
-**Aturan Wajib di Express Saat Memanggil & Memetakan `POST /predict`:**
-1. **No-Data Guard:** Jika `revenue_7d_idr <= 0` atau data belum cukup, Express **dilarang** memanggil `POST /predict` (karena Flask menolak `revenue_7d_idr <= 0` dengan HTTP `400`) dan wajib mengembalikan ke frontend: `status: "belum"`, `ratio: null`, `confidence: null`, `warning: null`, `model_error: false`.
-2. **Normalisasi Huruf:** Nilai status dari Flask berhuruf kapital (`"SEHAT" | "WASPADA" | "KRITIS"`), sedangkan [`KONTRAK_API.md`](KONTRAK_API.md) ke frontend memakai huruf kecil (`"sehat" | "waspada" | "kritis"`).
-3. **Beda Ambang Batas `0.70`:** Flask memakai `< 0.70` untuk `SEHAT` (`0.70–0.90` = `WASPADA`), sedangkan keterangan frontend saat ini memakai `<= 0.70`. Gunakan `status_current_week` dari model atau samakan aturan batas di satu tempat saat integrasi akhir.
-4. **SHAP:** Model Flask saat ini belum menyertakan nilai SHAP per prediksi (`GET /cashflow/shap` di Express dapat dikembalikan `[]` sampai feature importance / SHAP ditambahkan).
+| Frontend (`KONTRAK_API.md`) | Sumber |
+|---|---|
+| `status` | `status` model, huruf kecil (`sehat/waspada/kritis`); `belum` bila data kosong |
+| `confidence`, `main_factor` | dari model |
+| `ratio`, `inflow`, `outflow`, `top_category` | dari PostgreSQL (periode berjalan) |
+| `GET /cashflow/shap` | `factors` model, dinormalkan menjadi porsi pengaruh (`value / Σ|value|`) |
+| `warning` | dibuat Express bila status `waspada`/`kritis` |
+| `GET /cashflow/history` | tabel `cashflow_assessments` (satu penilaian per hari) |
 
 ---
 
-## Layanan 2 — Asisten RAG Arus Kas (`GEN-AI/assistant/app/main.py`, FastAPI)
+## Layanan 2: Asisten AI Arus Kas (`GEN-AI/assistant`)
 
-Seluruh endpoint FastAPI menggunakan amplop respons seragam dari [`KONTRAK_API.md`](KONTRAK_API.md):
-- Sukses: `{ "success": true, "data": {} }`
-- Gagal: `{ "success": false, "error": { "code": "...", "message": "...", "fields": {...}, "meta": {...} } }`
+Detail: [`GEN-AI/assistant/README.md`](../GEN-AI/assistant/README.md). Swagger: `GET /docs`.
 
-### `GET /health` (FastAPI Assistant)
+### `GET /health`
 
 ```json
-{
-  "success": true,
-  "data": {
-    "status": "ok",
-    "llm_configured": true,
-    "version": "0.1.0"
-  }
-}
+{ "success": true, "data": { "status": "ok", "llm_configured": true, "version": "0.2.0", "intent": "model", "retrieval": "vector" } }
 ```
+
+`intent`: `model` (klasifikasi intent ML) atau `rules` (cadangan regex). `retrieval`: `vector` (FAISS) atau `keyword` (cadangan).
 
 ### `POST /internal/v1/assistant/answer`
 
-Menjawab pertanyaan owner seputar arus kas berdasarkan konteks kas aktual, output `POST /predict` (opsional di `context.model_prediction`), dan glosarium internal (RAG), dilengkapi guardrails penolakan topik di luar keuangan kafe.
-
-**Request Body:**
-
 ```json
 {
-  "text": "Bagaimana prediksi status kas minggu depan dan apa penyebabnya?",
+  "text": "Kenapa status kas bulan ini waspada?",
   "context": {
     "summary": {
-      "status": "waspada",
-      "ratio": 0.82,
-      "confidence": 0.87,
-      "inflow": 41500000,
-      "outflow": 34000000,
-      "top_category": { "name": "Bahan baku", "share": 0.46 },
-      "main_factor": "Rasio & bahan baku",
-      "period_label": "Desember 2026 (s.d. 3)",
-      "updated_at": "2026-12-03T00:00:00+07:00"
+      "status": "waspada", "ratio": 0.8243, "confidence": 0.9939,
+      "inflow": 15650000, "outflow": 12900000,
+      "top_category": { "name": "Bahan baku", "share": 0.6047 },
+      "main_factor": "Bahan baku", "period_label": "Desember 2026 (s.d. 10)",
+      "updated_at": "2026-12-10T13:58:08.541Z"
     },
-    "categories": [
-      { "category": "Bahan baku", "total": 15640000 },
-      { "category": "Gaji & upah", "total": 7480000 }
-    ],
-    "shap": [],
-    "series": [
-      { "label": "Nov", "inflow": 88000000, "outflow": 70000000 },
-      { "label": "Des", "inflow": 41500000, "outflow": 34000000 }
-    ],
-    "history": [],
+    "categories": [{ "category": "Bahan baku", "total": 7800000 }],
+    "shap": [{ "label": "Bahan baku", "value": 0.5 }],
+    "series": [{ "label": "Des", "inflow": 15650000, "outflow": 12900000 }],
+    "history": [{ "at": "2026-12-10T13:58:08.652Z", "status": "waspada", "ratio": 0.8243, "confidence": 0.9939, "factor": "Bahan baku" }],
     "model_prediction": {
-      "predicted_status_next_week": "KRITIS",
-      "confidence": 0.78,
-      "probabilities": { "SEHAT": 0.04, "WASPADA": 0.18, "KRITIS": 0.78 },
-      "status_current_week": "WASPADA",
-      "status_current_week_source": "dihitung_dari_rasio",
-      "derived_features": {
-        "expense_7d_idr": 9100000.0,
-        "expense_revenue_ratio": 0.8273,
-        "net_operating_margin_proxy_idr": 1900000.0
-      }
+      "status": "WASPADA", "confidence": 0.9939,
+      "probabilities": { "SEHAT": 0.0021, "WASPADA": 0.9939, "KRITIS": 0.004 },
+      "main_factor": "Bahan baku",
+      "factors": [{ "category": "Bahan baku", "value": 14.68 }],
+      "model_version": "status-kas-20261206"
     }
   }
 }
 ```
 
-> Catatan: `context.model_prediction` bersifat **opsional** dan menerima langsung JSON respons `POST /predict` dari Flask (mendukung status huruf besar maupun huruf kecil).
+`context.model_prediction` opsional dan menerima respons `POST /predict` apa adanya (field lain diabaikan, status huruf besar/kecil diterima).
 
-**Respons `200 OK`:**
+Respons `200`:
 
 ```json
 {
   "success": true,
   "data": {
-    "text": "Status kas periode ini Waspada dengan rasio 82%...",
-    "intent": "prediksi_status",
-    "intent_score": 0.84,
-    "sources": [
-      "Data kas Desember 2026 (s.d. 3)",
-      "Prediksi model mingguan (Random Forest)",
-      "Glosarium: model prediksi kas",
-      "Glosarium: status kas"
-    ],
-    "created_at": "2026-12-04T19:45:00+07:00"
+    "text": "Status kas Waspada karena pengeluaran 82% dari omzet...",
+    "intent": "tanya_status_kas",
+    "intent_score": 0.8991,
+    "sources": ["Data kas Desember 2026 (s.d. 10)", "Klasifikasi model status kas (Logistic Regression)", "Glosarium: status kas"],
+    "created_at": "2026-12-10T20:58:16+07:00"
   }
 }
 ```
 
-**Kode Error Khusus Assistant:**
-- `422 VALIDATION`: `text` kosong / > 300 karakter, atau field numerik/status pada `context` tidak valid.
-- `401 UNAUTHORIZED`: Header `X-Internal-Service-Key` tidak valid (saat `INTERNAL_API_KEY` aktif).
-- `503 AI_UNAVAILABLE`: Kunci LLM belum diset, API LLM timeout/error/limit, atau output LLM gagal lolos pemeriksaan konsistensi status. Menyertakan `error.meta.fallback`.
+`intent` ∈ `tanya_status_kas | tanya_kategori | tanya_shap | prediksi_status | bandingkan_periode | minta_saran | sapaan | di_luar_konteks`. `intent_score` = probabilitas model intent (atau skor aturan bila memakai cadangan).
+
+Error: `422 VALIDATION`, `401 UNAUTHORIZED`, `503 AI_UNAVAILABLE` (selalu dengan `error.meta.fallback` berupa teks).
 
 ---
 
-## Pemetaan Alur Express ↔ Layanan Python
+## Pemetaan endpoint Express ↔ layanan Python
 
-| Endpoint Publik Express | Peran Express | Panggilan Internal |
+| Endpoint Express (owner) | Peran Express | Panggilan internal |
 |---|---|---|
-| `GET /api/v1/cashflow/summary` | Validasi JWT owner, agregasi 7 hari dari PostgreSQL (`revenue_7d_idr`, `cogs_7d_idr`, `payroll_7d_idr`, `operating_7d_idr`); tangani `revenue <= 0` sebagai `belum` | `POST /predict` (Flask ML) |
-| `POST /api/v1/assistant/messages` | Validasi JWT owner, bangun `context` (`summary`, `categories`, `series`, `model_prediction` bila tersedia), panggil FastAPI, simpan pasangan pesan `user` & `assistant` ke PostgreSQL bila sukses | `POST /internal/v1/assistant/answer` (FastAPI) |
-| `GET /api/v1/assistant/history` | Validasi JWT owner, ambil riwayat percakapan tersimpan dari PostgreSQL | Tidak memanggil layanan Python |
+| `GET /api/v1/cashflow/summary?period=&category=` | Agregasi periode dari PostgreSQL, guard data kosong, simpan riwayat harian | `POST /predict` (+ `GET /model/info`, cache 5 menit) |
+| `GET /api/v1/cashflow/series`, `/categories` | Agregasi PostgreSQL | - |
+| `GET /api/v1/cashflow/shap` | Normalisasi `factors` | `POST /predict` (cache 30 detik per input) |
+| `GET /api/v1/cashflow/history`, `/notifications` | Baca riwayat / buat peringatan | (`/notifications` memakai summary) |
+| `POST /api/v1/assistant/messages` | Bangun `context`, panggil asisten, simpan pasangan pesan ke `assistant_messages` bila sukses | `POST /internal/v1/assistant/answer` |
+| `GET /api/v1/assistant/history` | Riwayat percakapan owner | - |
+| Bot Telegram (`backend/src/integrations/telegram.js`) | `/status` dan pertanyaan bebas dari chat ID terdaftar | sama seperti dua baris di atas |
