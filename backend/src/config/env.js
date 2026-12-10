@@ -26,6 +26,16 @@ export const env = {
     maxAttempts: toInt(process.env.OTP_MAX_ATTEMPTS, 3),
     resendSeconds: toInt(process.env.OTP_RESEND_SECONDS, 60),
   },
+  ai: {
+    modelUrl: (process.env.ML_API_URL || 'http://localhost:8000').replace(/\/+$/, ''),
+    assistantUrl: (process.env.ASSISTANT_API_URL || 'http://localhost:8001').replace(/\/+$/, ''),
+    internalKey: process.env.INTERNAL_API_KEY || '',
+    timeoutMs: toInt(process.env.AI_TIMEOUT_MS, 10000),
+  },
+  telegram: {
+    token: process.env.TELEGRAM_BOT_TOKEN || '',
+    allowedChatIds: process.env.TELEGRAM_ALLOWED_CHAT_IDS || '',
+  },
   smtp: {
     host: process.env.SMTP_HOST || '',
     port: toInt(process.env.SMTP_PORT, 587),

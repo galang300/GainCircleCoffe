@@ -52,6 +52,34 @@ backend/
    npm run dev          # http://localhost:5000/api/v1
    ```
 
+### Arus Kas & Asisten AI (layanan GEN-AI)
+
+Endpoint owner `/cashflow/*`, `/notifications`, dan `/assistant/*` memanggil dua layanan Python
+secara server-ke-server (browser tidak pernah mengaksesnya langsung):
+
+| Layanan | Folder | Variabel `.env` | Default |
+|---|---|---|---|
+| Klasifikasi status kas | `GEN-AI/model/api` | `ML_API_URL` | `http://localhost:8000` |
+| Asisten AI (LLM + RAG) | `GEN-AI/assistant` | `ASSISTANT_API_URL` | `http://localhost:8001` |
+
+```bash
+# terminal terpisah, dari root repo
+cd GEN-AI/model/api && uvicorn app.main:app --port 8000
+cd GEN-AI/assistant && uvicorn app.main:app --port 8001   # isi LLM_API_KEY di GEN-AI/assistant/.env
+```
+
+- Status kas dihitung model dari total omzet dan pengeluaran periode berjalan (bulan/minggu), diskalakan ke 7 hari sesuai data latih model.
+- Model mati atau timeout: `/cashflow/summary` tetap mengembalikan angka dari PostgreSQL dengan `model_error: true`.
+- Asisten mati atau LLM tidak tersedia: `/assistant/messages` mengembalikan `503 AI_UNAVAILABLE` dengan `error.meta.fallback`.
+- Bila `INTERNAL_API_KEY` diaktifkan di layanan GEN-AI, isi nilai yang sama di `backend/.env`.
+- Kontrak lengkap: [`docs/KONTRAK_FASTAPI.md`](../docs/KONTRAK_FASTAPI.md). Deploy online: [`GEN-AI/DEPLOY.md`](../GEN-AI/DEPLOY.md).
+
+### Bot Telegram owner (opsional)
+
+Isi `TELEGRAM_BOT_TOKEN` (dari @BotFather) dan `TELEGRAM_ALLOWED_CHAT_IDS` di `.env`, lalu restart backend.
+Owner dapat mengirim `/status` (ringkasan status kas) atau bertanya langsung ke Asisten AI dari Telegram.
+Kirim `/id` ke bot untuk mengetahui chat ID. Kode: `src/integrations/telegram.js`.
+
 ### Akun Seed Awal (Development)
 
 - **Customer:** `raka@email.com` / `password123`
