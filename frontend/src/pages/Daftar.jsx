@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useAuth } from '../app/AuthContext'
+import { homeFor } from '../app/guards'
 import Button from '../components/ui/Button'
 import { Checkbox, TextField } from '../components/ui/Fields'
 import { AuthSplit, FormAlert, PasswordField, safeNext } from '../features/auth/AuthParts'
@@ -36,13 +37,14 @@ export default function Daftar() {
     setTop('')
     setDupe(false)
     try {
-      await begin('customer', 'register', {
+      const res = await begin('customer', 'register', {
         name: v.name,
         email: v.email,
         phone: normalizePhone(v.phone),
         password: v.password,
       })
-      nav(`/verifikasi-otp${q}`)
+      if (res?.requiresOtp === false && res?.user) nav(next || homeFor(res.user.role), { replace: true })
+      else nav(`/verifikasi-otp${q}`)
     } catch (x) {
       const a = toAppError(x)
       if (a.code === 'EMAIL_ALREADY_REGISTERED') {

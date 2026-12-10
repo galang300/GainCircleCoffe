@@ -25,6 +25,8 @@ export const env = {
     expiresMinutes: toInt(process.env.OTP_EXPIRES_MINUTES, 5),
     maxAttempts: toInt(process.env.OTP_MAX_ATTEMPTS, 3),
     resendSeconds: toInt(process.env.OTP_RESEND_SECONDS, 60),
+    // Sementara untuk demo: true = login/daftar langsung masuk tanpa OTP email
+    disabled: process.env.OTP_DISABLED === 'true',
   },
   ai: {
     modelUrl: (process.env.ML_API_URL || 'http://localhost:8000').replace(/\/+$/, ''),

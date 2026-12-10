@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useAuth } from '../app/AuthContext'
+import { homeFor } from '../app/guards'
 import Button from '../components/ui/Button'
 import { Checkbox, TextField } from '../components/ui/Fields'
 import Logo from '../components/brand/Logo'
@@ -60,7 +61,8 @@ export default function StafMasuk() {
   const { begin } = useAuth()
   const nav = useNavigate()
   const [sp] = useSearchParams()
-  const q = safeNext(sp.get('next')) ? `?next=${encodeURIComponent(sp.get('next'))}` : ''
+  const next = safeNext(sp.get('next'))
+  const q = next ? `?next=${encodeURIComponent(next)}` : ''
   const [keep, setKeep] = useState(!!remembered())
   const [top, setTop] = useState('')
   const {
@@ -73,14 +75,15 @@ export default function StafMasuk() {
   const onSubmit = handleSubmit(async (v) => {
     setTop('')
     try {
-      await begin('staff', 'login', { email: v.email, password: v.password })
+      const res = await begin('staff', 'login', { email: v.email, password: v.password })
       try {
         if (keep) localStorage.setItem(KEY, v.email)
         else localStorage.removeItem(KEY)
       } catch {
         /* penyimpanan diblokir: abaikan */
       }
-      nav(`/staf/verifikasi${q}`)
+      if (res?.requiresOtp === false && res?.user) nav(next || homeFor(res.user.role), { replace: true })
+      else nav(`/staf/verifikasi${q}`)
     } catch (x) {
       const a = toAppError(x)
       if (a.code === 'INVALID_CREDENTIALS') setError('password', { message: a.message })

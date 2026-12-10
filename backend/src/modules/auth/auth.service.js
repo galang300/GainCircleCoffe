@@ -28,6 +28,15 @@ function signToken(user) {
   })
 }
 
+// Mode demo (OTP_DISABLED=true): langsung terbitkan sesi tanpa tantangan OTP
+function directSession(user) {
+  return {
+    requires_otp: false,
+    token: signToken(user),
+    user: publicUser(user),
+  }
+}
+
 async function issueOtp(email, purpose, dbClient = null) {
   const executor = dbClient || { query }
   const normalizedEmail = email.toLowerCase()
@@ -80,11 +89,13 @@ export async function registerCustomer({ name, email, phone, password }) {
   const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS)
 
   const challenge = await withTransaction(async (client) => {
-    await client.query(
+    const inserted = await client.query(
       `INSERT INTO users (name, email, phone, password_hash, role, is_verified)
-       VALUES ($1, $2, $3, $4, 'customer', FALSE)`,
-      [name.trim(), normalizedEmail, phone, passwordHash],
+       VALUES ($1, $2, $3, $4, 'customer', $5)
+       RETURNING id, name, email, phone, role`,
+      [name.trim(), normalizedEmail, phone, passwordHash, env.otp.disabled],
     )
+    if (env.otp.disabled) return directSession(inserted.rows[0])
     return issueOtp(normalizedEmail, 'email_verification', client)
   })
 
@@ -107,14 +118,11 @@ export async function loginCustomer({ email, password }) {
 
   // Jika akun belum verifikasi email saat registrasi, kirim ulang OTP aktivasi
   if (!user.is_verified) {
-    return issueOtp(user.email, 'email_verification')
+    if (!env.otp.disabled) return issueOtp(user.email, 'email_verification')
+    await query('UPDATE users SET is_verified = TRUE, updated_at = NOW() WHERE id = $1', [user.id])
   }
 
-  return {
-    requires_otp: false,
-    token: signToken(user),
-    user: publicUser(user),
-  }
+  return directSession(user)
 }
 
 export async function loginStaff({ email, password }) {
@@ -131,6 +139,7 @@ export async function loginStaff({ email, password }) {
     throw new AppError(401, 'INVALID_CREDENTIALS', 'Email atau kata sandi salah')
   }
 
+  if (env.otp.disabled) return directSession(user)
   return issueOtp(user.email, 'staff_2fa')
 }
 

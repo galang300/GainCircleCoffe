@@ -268,7 +268,7 @@ Status di bawah berasal dari pemeriksaan kode di cabang `feat/integrasi-genai-ba
 **`backend/`**
 1. Belum ada `Dockerfile` dan `.dockerignore` (bagian 5a).
 2. `JWT_SECRET` punya nilai cadangan bawaan (`src/config/env.js`). Di produksi **wajib** diisi string acak panjang, kalau tidak token login bisa dipalsukan. Sebaiknya server menolak menyala bila `NODE_ENV=production` dan `JWT_SECRET` masih bawaan.
-3. **Tanpa SMTP, kode OTP hanya dicetak ke log server** (`src/utils/email.js`). Di produksi, staff dan owner tidak akan menerima OTP dan tidak bisa login. Isi `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, dan `SMTP_FROM` (misalnya Gmail App Password atau Brevo gratis).
+3. **Tanpa SMTP, kode OTP hanya dicetak ke log server** (`src/utils/email.js`). Di produksi, staff dan owner tidak akan menerima OTP dan tidak bisa login. Isi `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, dan `SMTP_FROM` (misalnya Gmail App Password atau Brevo gratis). Untuk demo, OTP bisa dimatikan sementara dengan `OTP_DISABLED=true` (lihat bagian 9).
 4. Validasi Joi belum menyeluruh. Parameter `:code` di `GET /reservations/:code` dan `GET /staff/reservations/:code` belum divalidasi skema. Tambahkan skema params (format kode reservasi) agar checklist "schema validation" terpenuhi penuh.
 5. Status meja hanya menjadi "terisi" bila check-in dilakukan **di slot yang sedang berjalan** (`src/modules/staff/staff.service.js`). Akibatnya, setelah check-in, kartu "Meja terisi" bisa tetap 0/10 dan membingungkan staf. Putuskan aturannya bersama (misalnya tetap tandai terisi bila check-in dilakukan menjelang slot), lalu tampilkan penjelasan di UI.
 6. Connection string Neon perlu `?sslmode=require`. Kode sudah mendukung `DATABASE_URL`, jadi cukup diisi dengan benar.
@@ -292,5 +292,29 @@ Status di bawah berasal dari pemeriksaan kode di cabang `feat/integrasi-genai-ba
 6. Deploy frontend ke Vercel, lalu perbarui `CORS_ORIGIN` di Render.
 7. Uji dari ponsel, ambil screenshot, perbarui README (link online, mockup, status).
 8. Tambahkan CI backend dan validasi params Joi bila waktu masih ada.
+
+## 9. Mode demo tanpa OTP (sementara)
+
+Supaya demo ke client tidak terhambat kode OTP email, backend sekarang punya saklar `OTP_DISABLED` di `backend/.env`.
+
+```env
+# true = matikan OTP sementara (demo): login/daftar langsung masuk
+OTP_DISABLED=true
+```
+
+Bila `OTP_DISABLED=true`:
+- Login staff/owner langsung masuk ke dashboard tanpa 2FA.
+- Daftar customer langsung aktif (`is_verified = TRUE`) dan langsung masuk.
+- Customer lama yang belum verifikasi email ditandai terverifikasi saat login.
+- Saat backend menyala muncul peringatan `PERINGATAN: OTP_DISABLED=true` di log.
+
+Bila `false` atau tidak diisi, alur OTP berjalan seperti biasa. Nilai di `backend/.env.example` adalah `false`.
+
+Yang perlu diperhatikan:
+- Setelah mengubah `.env`, **restart backend**. `node --watch` tidak memantau perubahan `.env`.
+- Bila demo memakai aplikasi yang sudah di-deploy, isi `OTP_DISABLED=true` di environment Render, lalu kembalikan ke `false` setelah demo.
+- Selama OTP mati, siapa pun yang tahu email dan kata sandi bisa langsung masuk. Akun demo tercantum di README, jadi **jangan biarkan mode ini menyala lama di server publik**.
+- Frontend (`StafMasuk.jsx`, `Daftar.jsx`) langsung mengarahkan ke dashboard bila backend tidak meminta OTP. Bila OTP menyala, halaman verifikasi tetap dipakai seperti biasa.
+- Tes backend selalu memakai alur OTP penuh (`backend/vitest.config.js` memaksa `OTP_DISABLED=false`), jadi `npm test` tidak terpengaruh `.env` lokal.
 
 Pertanyaan tentang layanan GEN-AI dapat ditanyakan ke tim GEN-AI.
