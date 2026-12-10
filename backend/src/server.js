@@ -8,6 +8,7 @@ const RECONCILE_INTERVAL_MS = 30_000
 
 const server = app.listen(env.port, () => {
   console.log(`[backend] Gain Circle API running at http://localhost:${env.port}/api/v1`)
+  if (env.otp.disabled) console.warn('[backend] PERINGATAN: OTP_DISABLED=true, login & daftar tanpa OTP email')
   reconcileReservationsAndTables().catch((err) =>
     console.error('[reconcile] initial run error:', err.message),
   )
