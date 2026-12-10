@@ -18,7 +18,7 @@
       "tanya_status_kas",
       "prediksi_status"
     ],
-    "content": "Ambang status kesehatan arus kas Gain Circle Coffee dihitung dari rasio pengeluaran terhadap omzet: Sehat jika rasio < 70% (atau <= 70% di keterangan tampilan), Waspada jika rasio 70% sampai 90%, dan Kritis jika rasio > 90%. Status minggu ini (status_current_week) mencerminkan kondisi berjalan, sedangkan prediksi model (predicted_status_next_week) memperkirakan risiko minggu depan. Jika omzet nol atau data belum lengkap, status berlabel 'belum' (Belum ada data)."
+    "content": "Ambang status kesehatan arus kas Gain Circle Coffee dihitung dari rasio pengeluaran terhadap omzet pada periode berjalan: Sehat jika rasio paling tinggi 70%, Waspada jika rasio di atas 70% sampai 90%, dan Kritis jika rasio di atas 90%. Ambang 70/90 masih aturan provisional yang belum disetujui owner. Status ditentukan oleh model klasifikasi dari omzet dan pengeluaran per kategori. Jika omzet nol atau data belum lengkap, status berlabel 'belum' (Belum ada data) dan asisten tidak menyebut angka."
   },
   {
     "id": "rasio_pengeluaran",
@@ -70,26 +70,30 @@
     "id": "model_klasifikasi",
     "title": "Glosarium: model prediksi kas",
     "keywords": [
-      "prediksi",
-      "minggu",
+      "akurasi",
+      "ambang",
       "depan",
-      "model",
-      "random",
+      "f1",
       "forest",
-      "probabilitas",
-      "peluang",
       "keyakinan",
-      "margin",
-      "operasional",
       "kritis",
-      "waspada",
-      "sehat"
+      "logistic regression",
+      "margin",
+      "minggu",
+      "model",
+      "operasional",
+      "peluang",
+      "prediksi",
+      "probabilitas",
+      "random",
+      "sehat",
+      "waspada"
     ],
     "intents": [
       "prediksi_status",
       "tanya_status_kas"
     ],
-    "content": "Model prediksi aktif menggunakan Random Forest (Tuned) yang memperkirakan status kesehatan kas minggu depan (SEHAT, WASPADA, atau KRITIS) beserta probabilitas tiap kelas. Fitur utamanya adalah rasio biaya terhadap pendapatan (expense_revenue_ratio), margin operasional bersih (net_operating_margin_proxy_idr), status minggu ini (status_current_week), dan biaya operasional 7 hari (operating_7d_idr). Pada evaluasi uji, F1 macro model adalah 0,735 dengan recall KRITIS 72,2% dan recall WASPADA 64,3% (dilatih pada data sintetis omzet mingguan Rp 4,5–15 jt)."
+    "content": "Status kas diklasifikasikan oleh model Logistic Regression (versi status-kas-20261206) dari 4 angka periode berjalan: omzet, bahan baku, gaji & upah, dan biaya operasional, ditambah proporsi tiap kategori terhadap omzet. Total periode bulan atau minggu berjalan diskalakan ke 7 hari karena model dilatih dengan agregat 7 hari; rasio dan proporsi tidak berubah. Model mengeluarkan status (Sehat, Waspada, Kritis), keyakinan (probabilitas kelas terpilih), dan faktor penyebab per kategori. Pada data uji 3 kafe yang tidak dilihat saat latih, F1 macro 0,945 dan akurasi 94,6%. Kesalahan hanya terjadi saat rasio sangat dekat ambang 70% atau 90%; di sekitar ambang, keyakinan model lebih rendah. Model dilatih dengan data sintetis, sehingga perlu divalidasi ulang dengan data asli Gain Circle Coffee. Model menilai periode berjalan, bukan meramal minggu depan."
   },
   {
     "id": "faktor_shap",
@@ -108,7 +112,7 @@
       "tanya_shap",
       "tanya_status_kas"
     ],
-    "content": "Nilai SHAP menjelaskan kontribusi tiap indikator terhadap klasifikasi model arus kas. Nilai SHAP positif mendorong status ke arah risiko (Waspada atau Kritis), sedangkan nilai SHAP negatif membantu menahan atau menjaga status tetap Sehat."
+    "content": "Grafik faktor penyebab (SHAP) di dashboard menunjukkan kontribusi tiap kategori terhadap keputusan model: Bahan baku, Gaji & upah, Operasional, dan Omzet. Untuk Logistic Regression, kontribusi dihitung dari selisih koefisien kelas Kritis dan Sehat dikali nilai fitur terstandardisasi, setara SHAP untuk model linear. Nilai positif (batang merah) mendorong status ke arah Waspada atau Kritis; nilai negatif (batang hijau) menahan status tetap Sehat. Di dashboard nilainya dinormalkan menjadi porsi pengaruh relatif sehingga totalnya 100%. Faktor dengan nilai positif terbesar disebut faktor utama."
   },
   {
     "id": "efisiensi_biaya",
@@ -146,5 +150,172 @@
     ],
     "intents": [],
     "content": "Asisten AI Gain Circle Coffee hanya membantu pemilik memahami arus kas, kategori pengeluaran, prediksi status, dan saran efisiensi berdasarkan data tercatat. Layanan ini tidak menangani pemesanan/pembatalan meja pelanggan, jadwal karyawan, maupun data pribadi pelanggan."
+  },
+  {
+    "id": "strategi_bahan_baku",
+    "title": "Glosarium: strategi bahan baku",
+    "keywords": [
+      "bahan baku",
+      "stok",
+      "waste",
+      "pemasok",
+      "supplier",
+      "susu",
+      "biji kopi",
+      "boros",
+      "terbuang"
+    ],
+    "intents": [
+      "minta_saran",
+      "tanya_kategori"
+    ],
+    "content": "Cara menekan biaya bahan baku di kedai kopi: catat stok harian dan pakai sistem FIFO agar susu dan sirup tidak kedaluwarsa; belanja mingguan berdasarkan rata-rata penjualan, bukan perkiraan; bandingkan harga minimal dua pemasok untuk biji kopi dan susu; standarkan takaran resep (gram kopi, ml susu) supaya porsi konsisten; catat bahan yang terbuang untuk melihat produk mana yang paling sering sisa. Bahan baku idealnya di bawah 35-40% dari omzet."
+  },
+  {
+    "id": "strategi_gaji",
+    "title": "Glosarium: strategi gaji & upah",
+    "keywords": [
+      "gaji",
+      "upah",
+      "karyawan",
+      "shift",
+      "jam kerja",
+      "lembur",
+      "payroll"
+    ],
+    "intents": [
+      "minta_saran",
+      "tanya_kategori"
+    ],
+    "content": "Biaya gaji & upah lebih mudah dikendalikan dengan menyesuaikan jumlah staf per shift dengan jam ramai (lihat data omzet harian dan reservasi), mengurangi lembur yang tidak perlu, dan memakai pekerja paruh waktu pada jam sibuk. Hindari memotong gaji pokok; fokus pada penjadwalan. Porsi gaji yang sehat untuk kedai kecil umumnya 15-25% dari omzet."
+  },
+  {
+    "id": "strategi_operasional",
+    "title": "Glosarium: strategi biaya operasional",
+    "keywords": [
+      "sewa",
+      "listrik",
+      "air",
+      "utilitas",
+      "peralatan",
+      "perawatan",
+      "mesin",
+      "operasional",
+      "lainnya"
+    ],
+    "intents": [
+      "minta_saran",
+      "tanya_kategori"
+    ],
+    "content": "Biaya operasional mencakup Sewa & utilitas, Marketing & event, Peralatan & perawatan, dan Lainnya. Langkah hemat: matikan peralatan saat jam sepi, rawat mesin espresso dan grinder secara terjadwal agar tidak rusak mendadak, tunda pembelian peralatan yang tidak darurat saat status Waspada atau Kritis, dan periksa pengeluaran 'Lainnya' yang tidak jelas peruntukannya."
+  },
+  {
+    "id": "strategi_marketing",
+    "title": "Glosarium: strategi marketing & event",
+    "keywords": [
+      "marketing",
+      "event",
+      "promosi",
+      "iklan",
+      "diskon",
+      "komunitas",
+      "instagram"
+    ],
+    "intents": [
+      "minta_saran",
+      "tanya_kategori"
+    ],
+    "content": "Setiap biaya marketing & event sebaiknya dibandingkan dengan kenaikan omzet di hari event dan seminggu setelahnya. Prioritaskan event komunitas yang terbukti mendatangkan pelanggan berulang, batasi diskon besar yang memangkas margin, dan pakai promosi organik (media sosial, kolaborasi komunitas) saat rasio pengeluaran di atas 70%."
+  },
+  {
+    "id": "strategi_omzet",
+    "title": "Glosarium: strategi menaikkan omzet",
+    "keywords": [
+      "omzet",
+      "pemasukan",
+      "penjualan",
+      "sepi",
+      "ramai",
+      "naikkan",
+      "pelanggan"
+    ],
+    "intents": [
+      "minta_saran",
+      "prediksi_status"
+    ],
+    "content": "Selain memangkas biaya, rasio pengeluaran turun bila omzet naik. Cara menaikkan omzet kedai kopi: paket bundling kopi dan camilan, promo khusus jam sepi, mendorong reservasi meja untuk komunitas atau rapat kecil, dan program pelanggan setia sederhana. Kenaikan omzet juga memperbaiki status tanpa mengurangi kualitas layanan."
+  },
+  {
+    "id": "membaca_tren",
+    "title": "Glosarium: membaca tren arus kas",
+    "keywords": [
+      "tren",
+      "grafik",
+      "naik",
+      "turun",
+      "bulan lalu",
+      "minggu lalu",
+      "riwayat",
+      "histori",
+      "bandingkan"
+    ],
+    "intents": [
+      "bandingkan_periode"
+    ],
+    "content": "Grafik inflow vs outflow menampilkan 6 bulan atau 6 minggu terakhir, termasuk periode berjalan yang belum selesai sehingga angkanya lebih kecil dari periode penuh. Bandingkan rasio, bukan hanya nominal, karena periode berjalan baru sebagian. Riwayat penilaian menyimpan satu status per hari sehingga perubahan status dari waktu ke waktu dapat dilihat."
+  },
+  {
+    "id": "early_warning",
+    "title": "Glosarium: peringatan dini",
+    "keywords": [
+      "peringatan",
+      "warning",
+      "notifikasi",
+      "early warning",
+      "alarm",
+      "batas"
+    ],
+    "intents": [
+      "prediksi_status",
+      "tanya_status_kas"
+    ],
+    "content": "Peringatan dini (early warning) muncul di dashboard dan notifikasi owner saat status Waspada atau Kritis. Peringatan menyebut rasio pengeluaran saat ini dan faktor utama menurut model. Peringatan hilang otomatis setelah rasio kembali ke 70% atau lebih rendah dan model menilai Sehat."
+  },
+  {
+    "id": "simulasi_status",
+    "title": "Glosarium: simulasi perubahan status",
+    "keywords": [
+      "kalau",
+      "jika",
+      "simulasi",
+      "tambah",
+      "naik",
+      "turun",
+      "berapa lagi",
+      "butuh",
+      "batas"
+    ],
+    "intents": [
+      "prediksi_status"
+    ],
+    "content": "Untuk memperkirakan dampak perubahan, hitung ulang rasio = total pengeluaran dibagi omzet. Contoh: untuk kembali Sehat, omzet minimal = pengeluaran dibagi 0,70; agar tidak Kritis, pengeluaran maksimal = omzet dikali 0,90. Hasil ini perkiraan berbasis aturan; status akhir tetap ditentukan model saat data baru dicatat."
+  },
+  {
+    "id": "pencatatan_data",
+    "title": "Glosarium: pencatatan data kas",
+    "keywords": [
+      "catat",
+      "input",
+      "data",
+      "impor",
+      "csv",
+      "excel",
+      "kosong",
+      "belum ada data"
+    ],
+    "intents": [
+      "tanya_status_kas"
+    ],
+    "content": "Data arus kas berasal dari pencatatan di dashboard: pengeluaran dicatat per transaksi dengan kategori, sedangkan omzet dicatat per hari (satu nilai per tanggal, input manual atau impor CSV/XLSX dari kasir). Status baru akurat bila omzet dan pengeluaran sudah dicatat lengkap untuk periode berjalan."
   }
 ]

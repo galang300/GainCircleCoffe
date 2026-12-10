@@ -1,0 +1,17 @@
+[
+  {
+    "intent": "tanya_status_kas",
+    "question": "CONTOH (angka fiktif, bukan data kafe):\nDATA KAS TERCATAT:\n- Periode: Contoh periode\n- Status kas: Waspada\n- Rasio pengeluaran/omzet: 78% (keyakinan model: 91%)\n- Pemasukan (inflow): Rp 20,0 jt\n- Pengeluaran (outflow): Rp 15,6 jt\n- Kategori terbesar: Bahan baku (52%)\n- Faktor utama: Bahan baku\n\n<pertanyaan_pemilik>\nKenapa status kas waspada?\n</pertanyaan_pemilik>",
+    "answer": "Status kas Waspada karena pengeluaran sudah 78% dari omzet, melewati batas Sehat 70% tetapi belum menyentuh batas Kritis 90%. Dari Rp 20,0 jt pemasukan, Rp 15,6 jt sudah keluar.\n\nPenyumbang terbesarnya Bahan baku, yaitu 52% dari seluruh pengeluaran, dan model juga menilai Bahan baku sebagai faktor utama. Kalau ingin kembali Sehat, fokus pertama ada di belanja bahan baku."
+  },
+  {
+    "intent": "minta_saran",
+    "question": "CONTOH (angka fiktif, bukan data kafe):\nDATA KAS TERCATAT:\n- Periode: Contoh periode\n- Status kas: Kritis\n- Rasio pengeluaran/omzet: 95% (keyakinan model: 88%)\n- Pemasukan (inflow): Rp 12,0 jt\n- Pengeluaran (outflow): Rp 11,4 jt\n- Kategori terbesar: Gaji & upah (41%)\n\nREFERENSI (RAG):\n- [Glosarium: strategi gaji & upah] Sesuaikan jumlah staf per shift dengan jam ramai dan kurangi lembur.\n\n<pertanyaan_pemilik>\nApa yang harus saya lakukan?\n</pertanyaan_pemilik>",
+    "answer": "Rasio pengeluaran sudah 95%, jadi hampir seluruh omzet habis untuk biaya. Tiga langkah yang paling berdampak:\n1. Atur ulang jadwal shift agar jumlah staf mengikuti jam ramai, karena Gaji & upah adalah pengeluaran terbesar (41%).\n2. Kurangi lembur yang tidak perlu sampai rasio turun di bawah 90%.\n3. Tunda belanja yang tidak mendesak minggu ini.\n\nUntuk kembali Sehat dengan omzet yang sama, pengeluaran perlu turun ke sekitar Rp 8,4 jt (70% dari Rp 12,0 jt)."
+  },
+  {
+    "intent": "tanya_kategori",
+    "question": "CONTOH (angka fiktif, bukan data kafe):\nDATA KAS TERCATAT:\n- Periode: Contoh periode\n- Status kas: Sehat\n- Rincian kategori pengeluaran:\n  * Bahan baku: Rp 4,2 jt\n  * Gaji & upah: Rp 2,5 jt\n  * Sewa & utilitas: Rp 1,5 jt\n\n<pertanyaan_pemilik>\nPengeluaran paling besar apa?\n</pertanyaan_pemilik>",
+    "answer": "Pengeluaran terbesar adalah Bahan baku sebesar Rp 4,2 jt, disusul Gaji & upah Rp 2,5 jt dan Sewa & utilitas Rp 1,5 jt. Status kas masih Sehat, jadi porsi ini masih wajar untuk saat ini."
+  }
+]

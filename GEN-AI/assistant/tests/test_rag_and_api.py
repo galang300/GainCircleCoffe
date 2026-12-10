@@ -55,19 +55,25 @@ def test_positive_prompts_inject_rag_and_cashflow_context(prompt: str, expected_
     assert body["success"] is True
     data = body["data"]
     assert data["intent"] == expected_intent
-    assert data["intent_score"] >= 0.8
+    assert data["intent_score"] >= 0.35  # probabilitas model intent (ambang INTENT_MIN_CONFIDENCE)
     assert "Data kas Desember 2026 (s.d. 3)" in data["sources"]
     assert any(src.startswith("Glosarium:") for src in data["sources"])
     assert data["created_at"].endswith("+07:00")
 
     assert len(transport.captured_payloads) == 1
-    user_msg = transport.captured_payloads[0]["messages"][1]["content"]
+    user_msg = transport.captured_payloads[0]["messages"][-1]["content"]
     assert "82%" in user_msg
     assert "Bahan baku" in user_msg
     assert "Rasio pengeluaran / omzet" in user_msg
     assert "Riwayat status kas sebelumnya:" in user_msg
     assert "Omzet naik, bahan baku stabil" in user_msg
-    assert "REFERENSI GLOSARIUM (RAG):" in user_msg
+    assert "REFERENSI (RAG):" in user_msg
+    assert "ALUR JAWABAN (" in user_msg
+    # few-shot: contoh tanya-jawab dikirim sebelum pertanyaan asli
+    messages = transport.captured_payloads[0]["messages"]
+    assert messages[0]["role"] == "system"
+    assert [m["role"] for m in messages[1:-1]] == ["user", "assistant"] * 2
+    assert messages[1]["content"].startswith("CONTOH (angka fiktif")
     assert f"<pertanyaan_pemilik>\n{prompt}\n</pertanyaan_pemilik>" in user_msg
 
 
@@ -267,113 +273,72 @@ def test_answer_question_supports_deterministic_clock() -> None:
 
 
 def test_model_prediction_payload_injected_and_cited() -> None:
-    transport = CaptureTransport(
-        "Status kas minggu ini Waspada, namun prediksi status kas Kritis untuk minggu depan "
-        "dengan keyakinan 78%."
-    )
+    transport = CaptureTransport("Status kas Waspada dengan keyakinan model 78%. Faktor utama Bahan baku.")
     client = make_test_client(transport=transport)
     context = make_waspada_context()
     context["model_prediction"] = make_model_prediction()
 
     res = client.post(
         "/internal/v1/assistant/answer",
-        json={
-            "text": "Bagaimana prediksi status kas minggu depan dan berapa peluang kritis?",
-            "context": context,
-        },
+        json={"text": "Seberapa yakin model dan berapa peluang kritis?", "context": context},
     )
     assert res.status_code == 200
     data = res.json()["data"]
     assert data["intent"] == "prediksi_status"
-    assert "Prediksi model mingguan (Random Forest)" in data["sources"]
+    assert "Klasifikasi model status kas (Logistic Regression)" in data["sources"]
     assert "Glosarium: model prediksi kas" in data["sources"]
 
-    user_msg = transport.captured_payloads[0]["messages"][1]["content"]
-    assert "Prediksi model minggu depan (Random Forest):" in user_msg
-    assert "Sehat 4%, Waspada 18%, Kritis 78%" in user_msg
-    assert "margin operasional bersih Rp 1,9 jt" in user_msg
+    user_msg = transport.captured_payloads[0]["messages"][-1]["content"]
+    assert "Klasifikasi model (Logistic Regression, periode berjalan):" in user_msg
+    assert "Sehat 4%, Waspada 78%, Kritis 18%" in user_msg
+    assert "Faktor utama (kontribusi terbesar ke arah status buruk): Bahan baku" in user_msg
+    assert "keyakinan model terhadap status ini" in user_msg
 
 
-def test_model_prediction_accepts_negative_operating_margin() -> None:
-    transport = CaptureTransport(
-        "Status kas saat ini Kritis dan prediksi minggu depan tetap Kritis karena margin negatif."
-    )
-    client = make_test_client(transport=transport)
-    context = make_kritis_context()
-    context["model_prediction"] = make_model_prediction(
-        predicted="KRITIS",
-        current="KRITIS",
-        margin_idr=-2_400_000.0,
-    )
-
-    res = client.post(
-        "/internal/v1/assistant/answer",
-        json={"text": "Kenapa prediksi minggu depan kritis?", "context": context},
-    )
-    assert res.status_code == 200
-    user_msg = transport.captured_payloads[0]["messages"][1]["content"]
-    assert "margin operasional bersih -Rp 2,4 jt" in user_msg
-
-
-def test_fallback_503_includes_model_prediction_summary() -> None:
+def test_fallback_503_includes_model_factor() -> None:
     client = make_test_client(api_key="")
     context = make_waspada_context()
-    context["model_prediction"] = make_model_prediction(predicted="KRITIS")
+    context["model_prediction"] = make_model_prediction()
 
     res = client.post(
         "/internal/v1/assistant/answer",
-        json={"text": "Bagaimana prediksi minggu depan?", "context": context},
+        json={"text": "Kenapa status kas waspada?", "context": context},
     )
     assert res.status_code == 503
     fallback = res.json()["error"]["meta"]["fallback"]
     assert "Waspada" in fallback
-    assert "Prediksi minggu depan: Kritis (keyakinan 78%)" in fallback
+    assert "keyakinan 78%) dengan faktor utama Bahan baku" in fallback
 
 
-def test_contradiction_guard_handles_differing_current_and_next_week_status() -> None:
+@pytest.mark.parametrize(
+    ("reply", "expected_status"),
+    [
+        ("Status kas Waspada karena rasio 82%, terutama dari bahan baku.", 200),
+        ("Status kas bulan ini adalah Sehat dan sangat aman.", 503),
+        ("Status kas minggu depan adalah Kritis bila tren berlanjut.", 503),
+    ],
+)
+def test_guard_rejects_contradicting_or_forecast_status(reply: str, expected_status: int) -> None:
     context = make_waspada_context()
-    context["model_prediction"] = make_model_prediction(predicted="KRITIS", current="WASPADA")
-
-    truthful_client = make_test_client(
-        transport=CaptureTransport(
-            "Status kas minggu ini Waspada, namun prediksi status kas Kritis untuk minggu depan."
-        )
-    )
-    ok_res = truthful_client.post(
+    context["model_prediction"] = make_model_prediction()
+    client = make_test_client(transport=CaptureTransport(reply))
+    res = client.post(
         "/internal/v1/assistant/answer",
-        json={"text": "Bagaimana prediksi minggu depan?", "context": context},
+        json={"text": "Kenapa status kas bulan ini waspada?", "context": context},
     )
-    assert ok_res.status_code == 200
-
-    hallucinating_current = make_test_client(
-        transport=CaptureTransport("Status kas bulan ini adalah Sehat dan sangat aman.")
-    )
-    blocked_current = hallucinating_current.post(
-        "/internal/v1/assistant/answer",
-        json={"text": "Bagaimana prediksi minggu depan?", "context": context},
-    )
-    assert blocked_current.status_code == 503
-
-    hallucinating_next_week = make_test_client(
-        transport=CaptureTransport("Status kas minggu depan adalah Sehat meski bulan ini Waspada.")
-    )
-    blocked_next = hallucinating_next_week.post(
-        "/internal/v1/assistant/answer",
-        json={"text": "Bagaimana prediksi minggu depan?", "context": context},
-    )
-    assert blocked_next.status_code == 503
+    assert res.status_code == expected_status
 
 
 def test_model_prediction_rejects_belum_status() -> None:
     client = make_test_client()
     context = make_waspada_context()
     prediction = make_model_prediction()
-    prediction["predicted_status_next_week"] = "BELUM"
+    prediction["status"] = "BELUM_ADA_DATA"
     context["model_prediction"] = prediction
 
     res = client.post(
         "/internal/v1/assistant/answer",
-        json={"text": "Bagaimana prediksi minggu depan?", "context": context},
+        json={"text": "Kenapa status kas waspada?", "context": context},
     )
     assert res.status_code == 422
     assert res.json()["error"]["code"] == "VALIDATION"
@@ -384,7 +349,9 @@ def test_health_endpoint() -> None:
 
     res = client.get("/health")
     assert res.status_code == 200
-    assert res.json() == {
-        "success": True,
-        "data": {"status": "ok", "llm_configured": True, "version": "0.1.0"},
-    }
+    data = res.json()["data"]
+    assert data["status"] == "ok"
+    assert data["llm_configured"] is True
+    assert data["version"] == "0.2.0"
+    assert data["intent"] in {"model", "rules"}
+    assert data["retrieval"] in {"vector", "keyword"}

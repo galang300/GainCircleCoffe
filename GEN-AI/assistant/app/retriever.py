@@ -1,4 +1,13 @@
+"""Retrieval untuk RAG.
+
+Utama: pencarian vektor FAISS + embedding multilingual (app/vector_store.py).
+Cadangan: pencocokan kata kunci deterministik, dipakai bila RAG_BACKEND=keyword atau
+model embedding tidak dapat dimuat (mis. server tanpa akses unduh).
+"""
+
 import json
+import logging
+import os
 import re
 from dataclasses import dataclass
 from functools import lru_cache
@@ -74,7 +83,31 @@ def load_glossary() -> tuple[GlossaryChunk, ...]:
     return tuple(chunks)
 
 
-def retrieve(query: str, intent: str, top_k: int = 2) -> list[GlossaryChunk]:
+logger = logging.getLogger(__name__)
+_vector_failed = False
+
+
+def retrieval_backend() -> str:
+    if os.getenv("RAG_BACKEND", "vector").strip().lower() == "keyword" or _vector_failed:
+        return "keyword"
+    return "vector"
+
+
+def retrieve(query: str, intent: str, top_k: int = 2) -> list:
+    """Kembalikan potongan pengetahuan (memiliki .title dan .content) paling relevan."""
+    global _vector_failed
+    if retrieval_backend() == "vector":
+        try:
+            from app.vector_store import get_vector_store
+
+            return [hit.chunk for hit in get_vector_store().search(query, intent, top_k=top_k)]
+        except Exception as exc:  # embedding/FAISS tidak tersedia -> cadangan kata kunci
+            logger.warning("RAG vektor tidak tersedia, memakai pencarian kata kunci: %s", exc)
+            _vector_failed = True
+    return keyword_retrieve(query, intent, top_k)
+
+
+def keyword_retrieve(query: str, intent: str, top_k: int = 2) -> list[GlossaryChunk]:
     query_tokens = tokenize(query)
     scored: list[tuple[float, int, GlossaryChunk]] = []
 

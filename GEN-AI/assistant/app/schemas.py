@@ -62,19 +62,20 @@ class ModelProbabilities(BaseModel):
     kritis: float = Field(ge=0.0, le=1.0, allow_inf_nan=False, validation_alias=AliasChoices("KRITIS", "kritis"))
 
 
-class ModelDerivedFeatures(BaseModel):
-    expense_7d_idr: float = Field(ge=0.0, allow_inf_nan=False)
-    expense_revenue_ratio: float = Field(ge=0.0, allow_inf_nan=False)
-    net_operating_margin_proxy_idr: float = Field(allow_inf_nan=False)
+class ModelFactor(BaseModel):
+    category: str = Field(min_length=1, max_length=80)
+    value: float = Field(allow_inf_nan=False)
 
 
 class ModelPrediction(BaseModel):
-    predicted_status_next_week: NormalizedClassifiedStatus
+    """Respons POST /predict layanan model (GEN-AI/model/api); field lain diabaikan."""
+
+    status: NormalizedClassifiedStatus
     confidence: float = Field(ge=0.0, le=1.0, allow_inf_nan=False)
     probabilities: ModelProbabilities | None = None
-    status_current_week: NormalizedClassifiedStatus | None = None
-    status_current_week_source: Literal["input", "dihitung_dari_rasio"] | None = None
-    derived_features: ModelDerivedFeatures | None = None
+    main_factor: str | None = Field(default=None, max_length=80)
+    factors: list[ModelFactor] = Field(default_factory=list, max_length=10)
+    model_version: str | None = Field(default=None, max_length=60)
 
 
 class CashflowContext(BaseModel):

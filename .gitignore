@@ -20,6 +20,8 @@ __pycache__/
 .venv/
 venv/
 .ipynb_checkpoints/
+# Cache model embedding (diunduh otomatis saat pertama dipakai)
+GEN-AI/assistant/.cache/
 
 # Editor, OS, dan log
 .DS_Store

@@ -1,17 +1,20 @@
 import hmac
 import logging
 import os
+import threading
 from pathlib import Path
 from typing import Any
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, Header, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from app import intent_classifier
 from app.llm_client import OpenAICompatibleClient
+from app.retriever import retrieval_backend, retrieve
 from app.schemas import AssistantRequest
 from app.service import AIUnavailableError, answer_question
 
-APP_VERSION = "0.1.0"
+APP_VERSION = "0.2.0"
 logger = logging.getLogger(__name__)
 
 load_dotenv(Path(__file__).resolve().parent.parent / ".env", override=False)
@@ -36,9 +39,29 @@ def _error_response(status_code: int, code: str, message: str, **extra: Any) -> 
     )
 
 
+def _warm_up() -> None:
+    """Muat model embedding, indeks FAISS, dan model intent agar request pertama tidak timeout."""
+    try:
+        intent_classifier.predict("status kas bulan ini")
+        retrieve("status kas bulan ini", "tanya_status_kas")
+        logger.info("Model intent & RAG siap (%s)", retrieval_backend())
+    except Exception:  # pragma: no cover - jangan gagalkan startup
+        logger.exception("Pemanasan model gagal")
+
+
 def create_app(llm_client: OpenAICompatibleClient | None = None) -> FastAPI:
-    app = FastAPI(title="Gain Circle Cashflow Assistant (RAG)", version=APP_VERSION)
+    app = FastAPI(
+        title="Gain Circle Cashflow Assistant (RAG)",
+        version=APP_VERSION,
+        description=(
+            "Asisten AI Arus Kas untuk owner Gain Circle Coffee. Alur: guardrails -> model klasifikasi intent "
+            "(embedding multilingual + Logistic Regression) -> RAG (FAISS) -> LLM dengan prompt terstruktur "
+            "dan few-shot -> validasi konsistensi status. Dipanggil server-ke-server oleh backend Express."
+        ),
+    )
     app.state.llm_client = llm_client or OpenAICompatibleClient()
+    if os.getenv("WARMUP", "1") != "0":
+        threading.Thread(target=_warm_up, daemon=True).start()
 
     @app.exception_handler(RequestValidationError)
     async def validation_handler(_request: Request, exc: RequestValidationError) -> JSONResponse:
@@ -75,6 +98,8 @@ def create_app(llm_client: OpenAICompatibleClient | None = None) -> FastAPI:
                 "status": "ok",
                 "llm_configured": bool(client.api_key.strip()),
                 "version": APP_VERSION,
+                "intent": intent_classifier.info().get("backend"),
+                "retrieval": retrieval_backend(),
             },
         }
 

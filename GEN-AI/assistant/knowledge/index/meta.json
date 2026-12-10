@@ -1,0 +1,25 @@
+{
+  "signature": {
+    "embedding_model": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+    "glossary_sha256": "2a63e41a5c6a671db912b316d2afa73e9144bf0167af12dd7d6b216d7b835bc7"
+  },
+  "ids": [
+    "status_kas",
+    "rasio_pengeluaran",
+    "kategori_pengeluaran",
+    "model_klasifikasi",
+    "faktor_shap",
+    "efisiensi_biaya",
+    "batasan_asisten",
+    "strategi_bahan_baku",
+    "strategi_gaji",
+    "strategi_operasional",
+    "strategi_marketing",
+    "strategi_omzet",
+    "membaca_tren",
+    "early_warning",
+    "simulasi_status",
+    "pencatatan_data"
+  ],
+  "dim": 384
+}
