@@ -46,8 +46,16 @@ backend/
    ```bash
    npm run migrate
    npm run seed
+   npm run seed:finance   # opsional: isi data contoh penjualan & pengeluaran 30 hari untuk Arus Kas / Asisten AI
    ```
-4. Jalankan server:
+4. Jalankan layanan GEN-AI (diperlukan untuk fitur Owner Arus Kas & Asisten AI):
+   - **Cara 1 (Docker Desktop):**
+     ```bash
+     # Pastikan GEN-AI/assistant/.env sudah diisi LLM_API_KEY & LLM_BASE_URL
+     docker compose -f ../GEN-AI/docker-compose.yml up --build
+     ```
+   - **Cara 2 (Python lokal):** jalankan `GEN-AI/model/api` pada port `8001` dan `GEN-AI/assistant` pada port `8002`.
+5. Jalankan server backend:
    ```bash
    npm run dev          # http://localhost:5000/api/v1
    ```

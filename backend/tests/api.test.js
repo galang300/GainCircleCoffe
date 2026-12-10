@@ -15,14 +15,66 @@ const mem = {
   histories: [],
   expenses: [],
   expSeq: 1,
-  sales: new Map(),
+  sales: [],
+  cashflowHistory: [],
+  notifications: [],
+  assistantMessages: [],
   lastOtpSent: null,
+  mockPredict: null,
+  mockAssistant: null,
 }
 
 vi.mock('../src/utils/email.js', () => ({
   sendOtpEmail: vi.fn(async ({ to, code, purpose }) => {
     mem.lastOtpSent = { to, code, purpose }
     return { delivered: true, mode: 'test' }
+  }),
+}))
+
+vi.mock('../src/utils/genaiClient.js', () => ({
+  predictCashflow: vi.fn(async (payload) => {
+    if (mem.mockPredict) return mem.mockPredict(payload)
+    return {
+      ok: true,
+      status: 200,
+      data: {
+        status: 'WASPADA',
+        confidence: 0.87,
+        probabilities: { SEHAT: 0.08, WASPADA: 0.87, KRITIS: 0.05 },
+        ratio: 0.8,
+        rule_status: 'WASPADA',
+        main_factor: 'Bahan baku',
+        factors: [
+          { category: 'Bahan baku', value: 0.32 },
+          { category: 'Omzet', value: -0.15 },
+        ],
+        derived_features: {
+          expense_7d_idr: payload.cogs_7d_idr + payload.payroll_7d_idr + payload.operating_7d_idr,
+          expense_revenue_ratio: 0.8,
+          net_operating_margin_proxy_idr:
+            payload.revenue_7d_idr -
+            (payload.cogs_7d_idr + payload.payroll_7d_idr + payload.operating_7d_idr),
+        },
+      },
+    }
+  }),
+  fetchModelInfo: vi.fn(async () => ({ ok: true, status: 200, data: { metrics: { macro_f1: 0.89 } } })),
+  askAssistantService: vi.fn(async (payload) => {
+    if (mem.mockAssistant) return mem.mockAssistant(payload)
+    return {
+      ok: true,
+      status: 200,
+      data: {
+        success: true,
+        data: {
+          text: 'Status kas bulan ini Waspada karena proporsi bahan baku tinggi.',
+          intent: 'tanya_status_kas',
+          intent_score: 0.94,
+          sources: ['Data kas tercatat'],
+          created_at: new Date().toISOString(),
+        },
+      },
+    }
   }),
 }))
 
@@ -309,6 +361,86 @@ function runMockQuery(sql, params = []) {
     return { rowCount: r ? 1 : 0, rows: [] }
   }
 
+  // Finance, Cashflow & Assistant queries
+  if (s.startsWith('SELECT sale_date AS date, revenue FROM daily_sales')) {
+    const rows = mem.sales.filter((x) => x.date >= params[0] && x.date <= params[1])
+    return { rowCount: rows.length, rows }
+  }
+  if (s.startsWith('SELECT expense_date AS date, category, amount FROM expenses')) {
+    const rows = mem.expenses.filter((x) => x.date >= params[0] && x.date <= params[1])
+    return { rowCount: rows.length, rows }
+  }
+  if (s.includes('FROM cashflow_history WHERE period_type = $1 AND period_key = $2')) {
+    const rows = mem.cashflowHistory.filter(
+      (h) => h.period_type === params[0] && h.period_key === params[1],
+    )
+    const last = rows[rows.length - 1]
+    return { rowCount: last ? 1 : 0, rows: last ? [last] : [] }
+  }
+  if (s.startsWith('INSERT INTO cashflow_history')) {
+    mem.cashflowHistory.unshift({
+      id: mem.cashflowHistory.length + 1,
+      period_type: params[0],
+      period_key: params[1],
+      status: params[2],
+      ratio: params[3],
+      confidence: params[4],
+      factor: params[5],
+      inflow: params[6],
+      outflow: params[7],
+      at: new Date(),
+    })
+    return { rowCount: 1, rows: [] }
+  }
+  if (s.startsWith('SELECT id, evaluated_at AS at, status, ratio, confidence, factor FROM cashflow_history')) {
+    return { rowCount: mem.cashflowHistory.length, rows: mem.cashflowHistory }
+  }
+  if (s.startsWith('INSERT INTO notifications')) {
+    const existing = mem.notifications.find((n) => n.dedupe_key === params[0])
+    if (existing) {
+      existing.title = params[1]
+      existing.detail = params[2]
+    } else {
+      mem.notifications.unshift({
+        id: mem.notifications.length + 1,
+        dedupe_key: params[0],
+        unread: true,
+        title: params[1],
+        detail: params[2],
+        created_at: new Date(),
+      })
+    }
+    return { rowCount: 1, rows: [] }
+  }
+  if (s.startsWith('SELECT id, unread, title, detail, created_at FROM notifications')) {
+    return { rowCount: mem.notifications.length, rows: mem.notifications }
+  }
+  if (s.startsWith('SELECT role, text, intent, intent_score, sources, created_at AS at FROM assistant_messages')) {
+    const rows = mem.assistantMessages.filter((m) => m.user_id === params[0])
+    return { rowCount: rows.length, rows }
+  }
+  if (s.startsWith('INSERT INTO assistant_messages (user_id, role, text, created_at)')) {
+    mem.assistantMessages.push({
+      user_id: params[0],
+      role: 'user',
+      text: params[1],
+      at: params[2],
+    })
+    return { rowCount: 1, rows: [] }
+  }
+  if (s.startsWith('INSERT INTO assistant_messages (user_id, role, text, intent')) {
+    mem.assistantMessages.push({
+      user_id: params[0],
+      role: 'assistant',
+      text: params[1],
+      intent: params[2],
+      intent_score: params[3],
+      sources: JSON.parse(params[4]),
+      at: params[5],
+    })
+    return { rowCount: 1, rows: [] }
+  }
+
   return { rowCount: 0, rows: [] }
 }
 
@@ -367,8 +499,13 @@ async function seedMemoryDb() {
   mem.histories = []
   mem.expenses = []
   mem.expSeq = 1
-  mem.sales.clear()
+  mem.sales = []
+  mem.cashflowHistory = []
+  mem.notifications = []
+  mem.assistantMessages = []
   mem.lastOtpSent = null
+  mem.mockPredict = null
+  mem.mockAssistant = null
   resetLookupRateLimits()
 }
 
@@ -637,5 +774,104 @@ describe('Gain Circle Core Backend API', () => {
       expect(t04.display_status).toBe('terisi')
       expect(av.body.data.live?.slot).toBe(liveSlot)
     }
+  })
+
+  it('Owner Cashflow & Assistant AI: enforces owner-only access, ML integration + fallback, and Assistant persistence + 503 fallback', async () => {
+    const today = todayWIB()
+    mem.sales.push({ date: today, revenue: 10_000_000 })
+    mem.expenses.push(
+      { date: today, category: 'Bahan baku', amount: 5_000_000 },
+      { date: today, category: 'Gaji & upah', amount: 3_000_000 },
+    )
+
+    // Staff cannot access owner cashflow or assistant endpoints
+    await request(app).post('/api/v1/staff/auth/login').send({
+      email: 'staf@gaincircle.id',
+      password: 'staf12345',
+    })
+    const staffVerify = await request(app).post('/api/v1/staff/auth/otp/verify').send({
+      email: 'staf@gaincircle.id',
+      code: mem.lastOtpSent.code,
+    })
+    const staffToken = staffVerify.body.data.token
+    expect(
+      (await request(app).get('/api/v1/cashflow/summary').set('Authorization', `Bearer ${staffToken}`))
+        .status,
+    ).toBe(403)
+    expect(
+      (
+        await request(app)
+          .post('/api/v1/assistant/messages')
+          .set('Authorization', `Bearer ${staffToken}`)
+          .send({ text: 'Halo' })
+      ).status,
+    ).toBe(403)
+
+    // Owner login
+    await request(app).post('/api/v1/staff/auth/login').send({
+      email: 'owner@gaincircle.id',
+      password: 'owner12345',
+    })
+    const ownerVerify = await request(app).post('/api/v1/staff/auth/otp/verify').send({
+      email: 'owner@gaincircle.id',
+      code: mem.lastOtpSent.code,
+    })
+    const ownerToken = ownerVerify.body.data.token
+
+    // Cashflow summary, shap, history, notifications
+    const sum = await request(app)
+      .get('/api/v1/cashflow/summary')
+      .query({ period: 'month' })
+      .set('Authorization', `Bearer ${ownerToken}`)
+    expect(sum.status).toBe(200)
+    expect(sum.body.data.status).toBe('waspada')
+    expect(sum.body.data.confidence).toBe(0.87)
+    expect(sum.body.data.inflow).toBe(10_000_000)
+    expect(sum.body.data.outflow).toBe(8_000_000)
+
+    const shap = await request(app)
+      .get('/api/v1/cashflow/shap')
+      .query({ period: 'month' })
+      .set('Authorization', `Bearer ${ownerToken}`)
+    expect(shap.status).toBe(200)
+    expect(shap.body.data[0].label).toBe('Bahan baku')
+
+    const hist = await request(app)
+      .get('/api/v1/cashflow/history')
+      .set('Authorization', `Bearer ${ownerToken}`)
+    expect(hist.status).toBe(200)
+    expect(hist.body.data.length).toBeGreaterThanOrEqual(1)
+
+    const notif = await request(app)
+      .get('/api/v1/notifications')
+      .set('Authorization', `Bearer ${ownerToken}`)
+    expect(notif.status).toBe(200)
+    expect(notif.body.data.length).toBeGreaterThanOrEqual(1)
+
+    // Assistant message success + history persistence
+    const ask = await request(app)
+      .post('/api/v1/assistant/messages')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ text: 'Kenapa status kas bulan ini waspada?' })
+    expect(ask.status).toBe(200)
+    expect(ask.body.data.intent).toBe('tanya_status_kas')
+
+    const chatHist = await request(app)
+      .get('/api/v1/assistant/history')
+      .set('Authorization', `Bearer ${ownerToken}`)
+    expect(chatHist.status).toBe(200)
+    expect(chatHist.body.data).toHaveLength(2)
+
+    // Assistant 503 AI_UNAVAILABLE fallback
+    mem.mockAssistant = async () => {
+      throw new Error('ECONNREFUSED')
+    }
+    const failAsk = await request(app)
+      .post('/api/v1/assistant/messages')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ text: 'Bandingkan dengan minggu lalu' })
+    expect(failAsk.status).toBe(503)
+    expect(failAsk.body.error.code).toBe('AI_UNAVAILABLE')
+    expect(failAsk.body.error.meta.fallback).toMatch(/waspada/i)
   })
 })

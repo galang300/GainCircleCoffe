@@ -272,6 +272,7 @@ export function FooterFull() {
   )
 }
 function FooterBar() {
+  const { isCustomer } = useAuth()
   return (
     <div className="container-page flex flex-wrap items-center justify-between gap-3 border-t-[3px] border-cream py-6 text-sm">
       <p>© 2026 Gain Coffee Circle · Reservasi meja</p>
@@ -287,9 +288,21 @@ function FooterBar() {
         <Link className="underline decoration-1 underline-offset-4 hover:text-neon" to="/#faq">
           Aturan reservasi
         </Link>
-        <Link className="font-extrabold text-neon underline decoration-1 underline-offset-4" to="/staf/masuk">
-          Staf / Owner
-        </Link>
+        {isCustomer ? (
+          <button
+            type="button"
+            disabled
+            aria-disabled="true"
+            title="Keluar dari akun pelanggan terlebih dahulu untuk masuk sebagai staf/owner"
+            className="cursor-not-allowed font-extrabold text-cream/40 line-through"
+          >
+            Staf / Owner
+          </button>
+        ) : (
+          <Link className="font-extrabold text-neon underline decoration-1 underline-offset-4" to="/staf/masuk">
+            Staf / Owner
+          </Link>
+        )}
       </div>
     </div>
   )

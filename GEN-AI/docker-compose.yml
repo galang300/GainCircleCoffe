@@ -1,0 +1,18 @@
+services:
+  model-api:
+    build:
+      context: ./model/api
+    ports:
+      - "8001:8001"
+    env_file:
+      - path: ./model/api/.env
+        required: false
+
+  assistant-api:
+    build:
+      context: ./assistant
+    ports:
+      - "8002:8002"
+    env_file:
+      - path: ./assistant/.env
+        required: false

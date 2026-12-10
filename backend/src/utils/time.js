@@ -35,6 +35,24 @@ export const addDays = (s, n) => {
   return d.toISOString().slice(0, 10)
 }
 
+export const weekdayIndex = (s) => (toUTC(s).getUTCDay() + 6) % 7
+export const startOfWeek = (s) => addDays(s, -weekdayIndex(s))
+export const monthKey = (s) => s.slice(0, 7)
+
+export const addMonths = (key, n) => {
+  const [y, m] = key.split('-').map(Number)
+  const d = new Date(Date.UTC(y, m - 1 + n, 1))
+  return d.toISOString().slice(0, 7)
+}
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
+export const monthLabel = (key) => MONTHS[Number(key.slice(5, 7)) - 1]
+export const formatDayMonth = (s) => {
+  const d = toUTC(s)
+  return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`
+}
+export const dayNumber = (s) => Number(s.slice(8, 10))
+
 export const futureLimit = (days = 30) => addDays(todayWIB(), days)
 
 export function currentSlotId(now = nowWIB()) {

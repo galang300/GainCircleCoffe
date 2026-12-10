@@ -34,4 +34,10 @@ export const env = {
     pass: process.env.SMTP_PASS || '',
     from: process.env.SMTP_FROM || '"Gain Circle Coffee" <no-reply@gaincircle.id>',
   },
+  genai: {
+    modelApiUrl: (process.env.MODEL_API_URL || 'http://127.0.0.1:8001').replace(/\/+$/, ''),
+    assistantApiUrl: (process.env.ASSISTANT_API_URL || 'http://127.0.0.1:8002').replace(/\/+$/, ''),
+    timeoutMs: toInt(process.env.GENAI_TIMEOUT_MS, 10000),
+    internalApiKey: process.env.INTERNAL_API_KEY || '',
+  },
 }

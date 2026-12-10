@@ -9,6 +9,7 @@
     "start": "node src/server.js",
     "migrate": "node src/db/migrate.js",
     "seed": "node src/db/seed.js",
+    "seed:finance": "node src/db/seedFinance.js",
     "test": "vitest run"
   },
   "dependencies": {
