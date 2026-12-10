@@ -12,9 +12,9 @@ import {
 } from '../components/brand/Stickers'
 import FloorPlan, { Legend } from '../features/reservation/FloorPlan'
 import { useAvailability, useTables } from '../features/reservation/hooks'
-import { ADDRESS, ENV, OPEN_TEXT, SLOTS, slotById } from '../lib/constants'
+import { ADDRESS, ENV, OPEN_TEXT, SLOTS, TABLE_STATUS, slotById } from '../lib/constants'
 import { addDays, formatChipDate, formatDateShort, todayWIB } from '../lib/format'
-import { nextSlot } from '../lib/slots'
+import { currentSlot, nextSlot } from '../lib/slots'
 import { useDocTitle } from '../lib/hooks'
 import { cx } from '../lib/cx'
 
@@ -114,11 +114,29 @@ function FloorPreview() {
   const days = useMemo(() => [today, addDays(today, 1), addDays(today, 2), addDays(today, 3)], [today])
   const [date, setDate] = useState(today)
   const [guests, setGuests] = useState(4)
-  const [slot, setSlot] = useState(() => nextSlot(today).id)
+  const [slot, setSlot] = useState(() => (currentSlot() || nextSlot(today)).id)
   const tables = useTables()
   const av = useAvailability(date, slot)
-  const free = tables.data ? tables.data.filter((t) => av.map[t.id]?.status === 'free').length : 0
-  const booked = tables.data ? tables.data.length - free : 0
+  const statusOf = (id) =>
+    av.map[id]?.display_status || (av.map[id]?.status === 'free' ? 'kosong' : 'dipesan')
+  const countBy = (key) => (tables.data ? tables.data.filter((t) => statusOf(t.id) === key).length : 0)
+  const free = countBy('kosong')
+  const dipesan = countBy('dipesan')
+  const terisi = countBy('terisi')
+  const perluDisiapkan = countBy('perlu_disiapkan')
+  const isLive = av.data?.is_live_slot || terisi > 0 || perluDisiapkan > 0
+  const legendItems = isLive ? ['kosong', 'dipesan', 'terisi', 'perlu_disiapkan'] : ['kosong', 'dipesan']
+  const summaryRows = isLive
+    ? [
+        ['Tersedia', free, TABLE_STATUS.kosong.bg],
+        ['Dipesan', dipesan, TABLE_STATUS.dipesan.bg],
+        ['Terisi', terisi, TABLE_STATUS.terisi.fg],
+        ['Perlu disiapkan', perluDisiapkan, TABLE_STATUS.perlu_disiapkan.bg],
+      ]
+    : [
+        ['Tersedia', free, TABLE_STATUS.kosong.bg],
+        ['Dipesan', tables.data ? tables.data.length - free : 0, TABLE_STATUS.dipesan.bg],
+      ]
   const label = (d, i) => (i === 0 ? 'Hari ini' : i === 1 ? 'Besok' : formatChipDate(d))
   const sel = 'label-caps h-11 border-2 border-ink bg-card px-4 text-xs text-ink'
   const to = `/reservasi?tanggal=${date}&jam=${slot}&tamu=${guests}`
@@ -187,23 +205,20 @@ function FloorPreview() {
               ) : (
                 <FloorPlan
                   tables={tables.data}
-                  statusOf={(id) => (av.map[id]?.status === 'free' ? 'kosong' : 'dipesan')}
+                  statusOf={statusOf}
                   disabledIds={[]}
                   label={`Denah meja ${date} jam ${slotById(slot).range}`}
                 />
               )}
               <div className="mt-4">
-                <Legend items={['kosong', 'dipesan']} />
+                <Legend items={legendItems} />
               </div>
             </div>
           </div>
           <div>
             <h3 className="text-4xl">Status meja</h3>
             <div className="mt-5 divide-y-2 divide-cream/30 border-y-2 border-cream/30" aria-live="polite">
-              {[
-                ['Tersedia', free, '#F2EDDE'],
-                ['Dipesan', booked, '#CA5C34'],
-              ].map(([k, n, c]) => (
+              {summaryRows.map(([k, n, c]) => (
                 <div key={k} className="flex items-center gap-4 py-4">
                   <span className="font-display text-7xl leading-none">{String(n).padStart(2, '0')}</span>
                   <div>

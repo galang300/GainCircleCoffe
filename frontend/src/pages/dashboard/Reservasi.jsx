@@ -24,6 +24,7 @@ import {
 } from '../../lib/format'
 import { canMarkNoShow, noShowOpensAt } from '../../lib/slots'
 import { toAppError } from '../../lib/errors'
+import { useTableEvents } from '../../features/reservation/hooks'
 import { useAsync, usePolling, useDocTitle } from '../../lib/hooks'
 import { cx } from '../../lib/cx'
 
@@ -59,6 +60,7 @@ export default function DaftarReservasi() {
     [date, status, q, page],
   )
   usePolling(() => list.refresh(), 20000)
+  useTableEvents(() => list.refresh())
   const d = list.data
   const kpi = d?.kpi
   const [draft, setDraft] = useState(q)

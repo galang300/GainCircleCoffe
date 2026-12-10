@@ -44,6 +44,11 @@ export function AuthProvider({ children }) {
     const fn =
       scope === 'staff' ? authApi.staffLogin : purpose === 'register' ? authApi.register : authApi.login
     const res = await fn(body)
+    if (res?.token && res?.user) {
+      setSession({ token: res.token, user: res.user })
+      dispatch({ type: 'signed', user: res.user, token: res.token })
+      return { ...res, requiresOtp: false }
+    }
     dispatch({
       type: 'challenge',
       challenge: {
@@ -55,7 +60,7 @@ export function AuthProvider({ children }) {
         hint: res.demo_hint || null,
       },
     })
-    return res
+    return { ...res, requiresOtp: true }
   }, [])
 
   const verify = useCallback(

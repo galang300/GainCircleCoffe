@@ -1,0 +1,35 @@
+{
+  "name": "gain-circle-backend",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Core Backend API untuk sistem reservasi meja dan keuangan Gain Circle Coffee (Capstone A26-CS264)",
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch src/server.js",
+    "start": "node src/server.js",
+    "migrate": "node src/db/migrate.js",
+    "seed": "node src/db/seed.js",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "bcrypt": "^5.1.1",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "helmet": "^8.1.0",
+    "joi": "^17.13.3",
+    "jsonwebtoken": "^9.0.2",
+    "multer": "^2.0.1",
+    "nodemailer": "^6.10.0",
+    "papaparse": "^5.5.2",
+    "pg": "^8.14.1",
+    "read-excel-file": "^5.8.8"
+  },
+  "devDependencies": {
+    "supertest": "^7.1.0",
+    "vitest": "^3.1.1"
+  },
+  "engines": {
+    "node": ">=20.19"
+  }
+}

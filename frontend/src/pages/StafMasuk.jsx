@@ -96,7 +96,7 @@ export default function StafMasuk() {
           label="Email"
           type="email"
           autoComplete="username"
-          placeholder="staf@gaincircle.id"
+          placeholder="internal@email.com"
           error={errors.email?.message}
           {...register('email')}
         />

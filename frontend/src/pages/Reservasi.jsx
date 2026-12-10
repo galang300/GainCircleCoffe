@@ -1,5 +1,5 @@
-import { useEffect, useMemo } from 'react'
-import { Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { useEffect, useMemo, useState } from 'react'
+import { Outlet, useNavigate } from 'react-router-dom'
 import { BookingProvider, useBooking } from '../features/reservation/BookingContext'
 import Calendar from '../features/reservation/Calendar'
 import SlotPicker from '../features/reservation/SlotPicker'
@@ -7,11 +7,11 @@ import FloorPlan, { Legend } from '../features/reservation/FloorPlan'
 import { useAvailability, useDaySlots, useTables } from '../features/reservation/hooks'
 import { Stepper } from '../components/ui/Fields'
 import Button from '../components/ui/Button'
-import { ErrorState, Skeleton, Banner } from '../components/ui/Feedback'
+import { ErrorState, Skeleton } from '../components/ui/Feedback'
 import { StickerBooked, StickerCalendar } from '../components/brand/Stickers'
 import { ENV, SLOTS, slotById, MAX_GUESTS } from '../lib/constants'
 import { formatDateLong } from '../lib/format'
-import { isSlotPast } from '../lib/slots'
+import { currentSlot, isSlotPast } from '../lib/slots'
 import { useDocTitle } from '../lib/hooks'
 
 export function Head({ step, eyebrow, title, text, sticker = 'cal' }) {
@@ -54,6 +54,27 @@ export function PilihMeja() {
   const day = useDaySlots(b.date)
   const slot = slotById(b.slot)
   const table = tables.data?.find((t) => t.id === b.table)
+  const [viewLive, setViewLive] = useState(false)
+  const liveInfo = av.data?.live
+  const liveSlotObj = liveInfo ? slotById(liveInfo.slot) : currentSlot()
+  const liveMap = useMemo(
+    () => Object.fromEntries((liveInfo?.tables || []).map((t) => [t.id, t])),
+    [liveInfo],
+  )
+  const showLive = viewLive && !!liveInfo && liveInfo.slot !== b.slot
+  const liveCounts = useMemo(() => {
+    const list = liveInfo?.tables || []
+    return {
+      kosong: list.filter((t) => t.display_status === 'kosong').length,
+      dipesan: list.filter((t) => t.display_status === 'dipesan').length,
+      terisi: list.filter((t) => t.display_status === 'terisi').length,
+      perlu_disiapkan: list.filter((t) => t.display_status === 'perlu_disiapkan').length,
+    }
+  }, [liveInfo])
+
+  useEffect(() => {
+    if (!liveInfo) setViewLive(false)
+  }, [liveInfo])
 
   // Jaga konsistensi pilihan: slot lewat/penuh, meja jadi dipesan, atau kapasitas tidak cukup.
   // Slot terpilih yang lewat/penuh (mis. setelah ganti tanggal) otomatis pindah ke slot terdekat yang masih bisa dipesan.
@@ -80,12 +101,26 @@ export function PilihMeja() {
         .map((t) => t.id),
     [tables.data, av.map, b.guests],
   )
-  const reasonOf = (id) =>
-    av.map[id]?.status !== 'free'
-      ? 'sudah dipesan'
-      : tables.data.find((t) => t.id === id).seats < b.guests
-        ? 'kursi kurang untuk jumlah tamu'
-        : ''
+  const statusOf = (id) => {
+    const entry = showLive ? liveMap[id] : av.map[id]
+    return entry?.display_status || (entry?.status === 'free' ? 'kosong' : 'dipesan')
+  }
+  const reasonOf = (id) => {
+    const st = statusOf(id)
+    if (st === 'terisi') return 'sedang terisi saat ini'
+    if (st === 'perlu_disiapkan') return 'sedang disiapkan'
+    if (st !== 'kosong') return 'sudah dipesan'
+    return tables.data.find((t) => t.id === id).seats < b.guests ? 'kursi kurang untuk jumlah tamu' : ''
+  }
+  const hasLiveStates =
+    showLive ||
+    av.data?.is_live_slot ||
+    (tables.data || []).some((t) => ['terisi', 'perlu_disiapkan'].includes(statusOf(t.id)))
+  const legendItems = showLive
+    ? ['kosong', 'dipesan', 'terisi', 'perlu_disiapkan']
+    : hasLiveStates
+      ? ['kosong', 'dipesan', 'terisi', 'perlu_disiapkan', 'dipilih']
+      : ['kosong', 'dipesan', 'dipilih']
   const allBooked = !av.loading && tables.data && tables.data.every((t) => av.map[t.id]?.status !== 'free')
   const alt = SLOTS.filter(
     (s) => !isSlotPast(b.date, s) && !day.full.includes(s.id) && s.id !== b.slot,
@@ -140,11 +175,26 @@ export function PilihMeja() {
           </div>
         </div>
         <section aria-label="Denah meja" className="border-2 border-ink bg-card shadow-card">
-          <div className="flex items-center justify-between border-b-2 border-ink bg-orange px-4 py-2.5">
-            <h2 className="text-2xl">Pilih meja</h2>
-            <span className="label-caps text-xs" aria-live="polite">
-              {b.table ? `${b.table} dipilih` : 'Belum dipilih'}
-            </span>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-ink bg-orange px-4 py-2.5">
+            <h2 className="text-2xl">{showLive ? 'Kondisi meja saat ini (Live)' : 'Pilih meja'}</h2>
+            <div className="flex items-center gap-3">
+              {liveInfo && liveInfo.slot !== b.slot && (
+                <button
+                  type="button"
+                  onClick={() => setViewLive((v) => !v)}
+                  className="label-caps border-2 border-ink bg-card px-2.5 py-1 text-[11px] hover:bg-neon"
+                >
+                  {showLive ? `← Pilih meja (${slot.short})` : 'Lihat kondisi live saat ini'}
+                </button>
+              )}
+              <span className="label-caps text-xs" aria-live="polite">
+                {showLive
+                  ? `${liveSlotObj?.range} WIB`
+                  : b.table
+                    ? `${b.table} dipilih`
+                    : 'Belum dipilih'}
+              </span>
+            </div>
           </div>
           <div className="p-3 sm:p-6">
             {tables.error ? (
@@ -176,22 +226,35 @@ export function PilihMeja() {
               <>
                 <FloorPlan
                   tables={tables.data}
-                  statusOf={(id) => (av.map[id]?.status === 'free' ? 'kosong' : 'dipesan')}
-                  selectedId={b.table}
-                  disabledIds={disabledIds}
+                  statusOf={statusOf}
+                  selectedId={showLive ? null : b.table}
+                  disabledIds={showLive ? [] : disabledIds}
                   reasonOf={reasonOf}
-                  onSelect={(id) => b.patch({ table: id })}
-                  label={`Denah meja ${formatDateLong(b.date)} ${slot.range}`}
+                  onSelect={showLive ? undefined : (id) => b.patch({ table: id })}
+                  label={`Denah meja ${formatDateLong(b.date)} ${showLive ? liveSlotObj?.range : slot.range}`}
                 />
                 <div className="mt-4">
-                  <Legend items={['kosong', 'dipesan', 'dipilih']} />
+                  <Legend items={legendItems} />
                 </div>
+                {liveInfo && !showLive && (
+                  <p className="mt-3 border-2 border-ink bg-cream px-3 py-2 text-xs font-bold">
+                    Live saat ini ({liveSlotObj?.range} WIB): {liveCounts.kosong} Kosong ·{' '}
+                    {liveCounts.dipesan} Dipesan · {liveCounts.terisi} Terisi
+                    {liveCounts.perlu_disiapkan > 0
+                      ? ` · ${liveCounts.perlu_disiapkan} Perlu disiapkan`
+                      : ''}
+                  </p>
+                )}
                 <p className="mt-3 text-[13px] text-muted">
-                  {noFit
-                    ? `Tidak ada meja dengan ${b.guests} kursi yang kosong. Kurangi jumlah tamu atau ganti jam.`
-                    : 'Klik meja yang tersedia untuk memilih. Meja berkursi kurang dari jumlah tamu tidak bisa dipilih.'}
+                  {showLive
+                    ? 'Ini tampilan kondisi meja di kafe saat ini (real-time). Klik tombol di atas untuk kembali memilih meja reservasi.'
+                    : noFit
+                      ? `Tidak ada meja dengan ${b.guests} kursi yang kosong. Kurangi jumlah tamu atau ganti jam.`
+                      : 'Klik meja yang tersedia untuk memilih. Meja berkursi kurang dari jumlah tamu tidak bisa dipilih.'}
                 </p>
-                <p className="mt-1 text-xs text-muted">Status berdasarkan reservasi lewat website ini.</p>
+                <p className="mt-1 text-xs text-muted">
+                  Status diperbarui real-time berdasarkan reservasi dan kondisi meja di kafe.
+                </p>
                 {ENV.useMocks && (
                   <p className="mt-2 border border-dashed border-ink bg-yellow/50 p-2 text-[11px]">
                     <b>Data contoh:</b> memilih meja T04 memicu simulasi konflik 409 (meja disambar pemesan

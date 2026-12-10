@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import FloorPlan, { Legend } from '../../features/reservation/FloorPlan'
-import { useTables } from '../../features/reservation/hooks'
+import { useTableEvents, useTables } from '../../features/reservation/hooks'
 import Button from '../../components/ui/Button'
 import { ErrorState, Skeleton, useToast } from '../../components/ui/Feedback'
 import { Pill } from '../../components/ui/Pill'
@@ -23,6 +23,10 @@ export default function StatusMeja() {
     st.refresh()
     log.refresh()
   }, 15000)
+  useTableEvents(() => {
+    st.refresh()
+    log.refresh()
+  })
   const [sel, setSel] = useState(null)
   const [draft, setDraft] = useState('')
   const [busy, setBusy] = useState(false)

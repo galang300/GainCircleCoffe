@@ -8,3 +8,4 @@
 
 Dokumentasi per bagian ada di foldernya masing-masing, misalnya [`../frontend/docs/`](../frontend/docs/)
 (catatan desain, laporan QA, tangkapan layar).
+
