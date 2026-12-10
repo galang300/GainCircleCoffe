@@ -142,7 +142,7 @@ export const routes = [
                     path: 'kas',
                     ...page(
                       () => import('../pages/dashboard/ArusKas'),
-                      D('Kesehatan arus kas', 'Scorecard & grafik inflow vs outflow · model XGBoost'),
+                      D('Kesehatan arus kas', 'Scorecard & grafik inflow vs outflow · model Logistic Regression'),
                     ),
                   },
                   {

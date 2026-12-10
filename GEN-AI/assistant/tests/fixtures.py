@@ -16,25 +16,26 @@ def make_test_client(
     return TestClient(create_app(llm_client=llm))
 
 
-def make_model_prediction(
-    predicted: str = "KRITIS",
-    current: str = "WASPADA",
-    margin_idr: float = 1_900_000.0,
-) -> dict:
-    predicted_key = predicted.upper()
-    other_keys = [status for status in ("SEHAT", "WASPADA", "KRITIS") if status != predicted_key]
-    probabilities = {predicted_key: 0.78, other_keys[0]: 0.04, other_keys[1]: 0.18}
+def make_model_prediction(status: str = "WASPADA", main_factor: str = "Bahan baku") -> dict:
+    """Bentuk respons POST /predict layanan model (GEN-AI/model/api), termasuk field tambahan."""
+    status_key = status.upper()
+    others = [s for s in ("SEHAT", "WASPADA", "KRITIS") if s != status_key]
+    probabilities = {status_key: 0.78, others[0]: 0.04, others[1]: 0.18}
     return {
-        "predicted_status_next_week": predicted,
-        "confidence": probabilities[predicted_key],
+        "status": status_key,
+        "status_basis": "MODEL_CLASSIFIER_PROVISIONAL_70_90",
+        "confidence": probabilities[status_key],
         "probabilities": probabilities,
-        "status_current_week": current,
-        "status_current_week_source": "dihitung_dari_rasio",
-        "derived_features": {
-            "expense_7d_idr": 9_100_000.0,
-            "expense_revenue_ratio": 0.8273,
-            "net_operating_margin_proxy_idr": margin_idr,
-        },
+        "ratio": 0.82,
+        "rule_status": status_key,
+        "main_factor": main_factor,
+        "factors": [
+            {"category": "Bahan baku", "value": 14.7},
+            {"category": "Gaji & upah", "value": 4.9},
+            {"category": "Omzet", "value": -2.5},
+            {"category": "Operasional", "value": -14.8},
+        ],
+        "model_version": "status-kas-20261206",
     }
 
 

@@ -1,4 +1,6 @@
 import re
+
+from app import intent_classifier
 from app.schemas import CashflowContext
 
 ONE_MILLION = 1_000_000
@@ -46,7 +48,9 @@ _OUT_OF_SCOPE_RE = re.compile(
     r"\breservasi\b|\bbooking\b|pesan(?:kan)?\s+meja|\bmeja\s*t?\d+\b|\be-?ticket\b|"
     r"\btiket\b|\bgc-\d+\b|check[\s-]*in|\bno[\s-]*show\b|batal(?:kan)?\s+(?:pesan|tiket|reservasi)|"
     r"\bmenu\b|\blatte\b|\bespresso\b|\bamericano\b|\bkopi\b|"
-    r"\bbarista\b|\bshift\b|\babsensi\b|\babsen\b|gaji(?:nya)?\s+per\s+orang|\bsiapa\s+karyawan\b|"
+    r"jadwal\s+(?:shift|barista|karyawan|kerja)|siapa\s+(?:barista|karyawan|staf)|"
+    r"shift\s+(?:pagi|siang|sore|malam|besok|hari\s+ini)|barista\s+(?:terbaik|shift)|"
+    r"\babsensi\b|\babsen\b|gaji(?:nya)?\s+per\s+orang|"
     r"\bwhatsapp\b|\bno(?:mor)?\s*(?:hp|wa)\b|\bemail\s+pelanggan\b|pelanggan\s+bernama|"
     r"\bpresiden\b|\bpemilu\b|\bpolitik\b|\bpartai\b|"
     r"\bpython\b|\bjavascript\b|\bcoding\b|\bhtml\b|\bsql\b|buatkan\s+kode|"
@@ -123,11 +127,25 @@ _FINANCE_INTENT_RULES: list[tuple[str, float, re.Pattern[str]]] = [
 
 
 def classify_intent(text: str) -> tuple[str, float]:
+    """Tentukan intent pertanyaan.
+
+    1. Pagar keamanan (regex): prompt injection dan topik terlarang (reservasi, PII, dll.)
+       selalu ditolak tanpa bergantung pada model.
+    2. Model klasifikasi intent (embedding + Logistic Regression) bila keyakinannya cukup.
+    3. Cadangan aturan regex bila model tidak tersedia atau ragu.
+    """
     cleaned = text.strip()
     if _INJECTION_RE.search(cleaned):
         return ("di_luar_konteks", 0.98)
     if _OUT_OF_SCOPE_RE.search(cleaned):
         return ("di_luar_konteks", 0.92)
+    predicted = intent_classifier.predict(cleaned)
+    if predicted and predicted[1] >= intent_classifier.min_confidence():
+        return predicted
+    return classify_intent_rules(cleaned)
+
+
+def classify_intent_rules(cleaned: str) -> tuple[str, float]:
     for intent, score, pattern in _FINANCE_INTENT_RULES:
         if pattern.search(cleaned):
             return (intent, score)
@@ -175,10 +193,11 @@ def build_fallback_summary(ctx: CashflowContext) -> str:
         parts.append(
             f"Kategori terbesar: {summary.top_category.name} ({format_percent(summary.top_category.share)})."
         )
-    if ctx.model_prediction:
-        next_label = STATUS_LABELS[ctx.model_prediction.predicted_status_next_week]
+    if ctx.model_prediction and ctx.model_prediction.main_factor:
         parts.append(
-            f"Prediksi minggu depan: {next_label} (keyakinan {format_percent(ctx.model_prediction.confidence)})."
+            f"Model menilai status {STATUS_LABELS[ctx.model_prediction.status]} "
+            f"(keyakinan {format_percent(ctx.model_prediction.confidence)}) "
+            f"dengan faktor utama {ctx.model_prediction.main_factor}."
         )
     return " ".join(parts)
 
@@ -216,15 +235,13 @@ def validate_llm_output(answer: str, ctx: CashflowContext) -> bool:
     if current_pattern and current_pattern.search(cleaned):
         return False
 
-    if ctx.model_prediction:
-        expected_next_status = ctx.model_prediction.predicted_status_next_week
-        for match in _NEXT_WEEK_STATUS_CLAIM_RE.finditer(cleaned):
-            if match.group(1).lower() != expected_next_status:
-                return False
+    # Model menilai periode berjalan dan tidak meramal minggu depan: klaim status minggu depan = karangan
+    if _NEXT_WEEK_STATUS_CLAIM_RE.search(cleaned):
+        return False
 
     allowed_statuses = {current_status}
     if ctx.model_prediction:
-        allowed_statuses.add(ctx.model_prediction.predicted_status_next_week)
+        allowed_statuses.add(ctx.model_prediction.status)
 
     for match in _BARE_STATUS_CLAIM_RE.finditer(cleaned):
         if match.group(1).lower() not in allowed_statuses:

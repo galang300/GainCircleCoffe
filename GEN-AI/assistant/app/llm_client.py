@@ -43,7 +43,13 @@ class OpenAICompatibleClient:
             self.timeout_seconds = _parse_timeout(os.getenv("LLM_TIMEOUT_SECONDS"))
         self._transport = transport
 
-    async def generate(self, system_prompt: str, user_prompt: str) -> str:
+    async def generate(
+        self,
+        system_prompt: str,
+        user_prompt: str,
+        examples: list[tuple[str, str]] | None = None,
+    ) -> str:
+        """Panggil chat completion. `examples` = pasangan (pertanyaan, jawaban) few-shot."""
         if not self.api_key.strip():
             raise LLMUnavailableError("LLM_API_KEY belum dikonfigurasi.")
 
@@ -58,6 +64,14 @@ class OpenAICompatibleClient:
             "max_tokens": DEFAULT_MAX_TOKENS,
             "messages": [
                 {"role": "system", "content": system_prompt},
+                *(
+                    message
+                    for question, answer in (examples or [])
+                    for message in (
+                        {"role": "user", "content": question},
+                        {"role": "assistant", "content": answer},
+                    )
+                ),
                 {"role": "user", "content": user_prompt},
             ],
         }
