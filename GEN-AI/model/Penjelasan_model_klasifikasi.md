@@ -137,6 +137,7 @@ GEN-AI/model/
 ├── data/data_model_sintetis.csv
 ├── notebooks/
 │   └── Model_Status_Kas_Sesuai_Project_Plan.ipynb   # EDA, preprocessing, pelatihan, evaluasi, ekspor model
+├── scripts/tambah_metadata_model.py   # isi model_version + metrik data uji + versi library ke bundle
 └── api/
     ├── app/
     │   ├── main.py        # endpoint, error handler, Swagger
@@ -144,7 +145,8 @@ GEN-AI/model/
     │   └── service.py     # muat model, hitung fitur, prediksi, faktor penyebab
     ├── models/model_bundle.joblib   # pipeline (preprocessing + model) hasil notebook
     ├── tests/test_api.py  # 19 uji: skenario Project Plan, BELUM_ADA_DATA, input salah, batch
-    ├── requirements.txt
+    ├── requirements.txt   # scikit-learn & numpy dikunci ke versi saat model disimpan
+    ├── Dockerfile
     ├── Procfile
     ├── pytest.ini
     └── .env.example
@@ -233,8 +235,11 @@ Pemetaan 6 kategori aplikasi: `Bahan baku` → `cogs_7d_idr`; `Gaji & upah` → 
 
 Format: `{"success": false, "error": {"code": "...", "message": "...", "fields": {...}}}`, sama dengan layanan asisten.
 
+### Metadata model
+`model_bundle.joblib` menyimpan `model_version`, `metrics` (data uji: F1 macro 0,945, akurasi, F1 per kelas, confusion matrix), dan `versions`. Semuanya tampil di `GET /model/info`, dan F1 ditampilkan di dashboard owner. Bila model diekspor ulang dari notebook, sel ekspor sudah menyertakan metadata ini. Untuk bundle lama, jalankan `api/.venv/bin/python scripts/tambah_metadata_model.py` (pipeline tidak dilatih ulang).
+
 ### Deploy
-Root directory `GEN-AI/model/api`, build `pip install -r requirements.txt`, start sesuai `Procfile`. Samakan versi `scikit-learn`/`xgboost`/`numpy` di `requirements.txt` dengan versi saat model disimpan (`GET /model/info` → `versions`).
+Image Docker (`api/Dockerfile`) dan langkah deploy online ada di [`../DEPLOY.md`](../DEPLOY.md). Tanpa Docker: root directory `GEN-AI/model/api`, build `pip install -r requirements.txt`, start sesuai `Procfile`.
 
 ---
 
