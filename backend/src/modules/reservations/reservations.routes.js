@@ -8,6 +8,7 @@ import {
   createReservationSchema,
   lookupQuerySchema,
   myReservationsQuerySchema,
+  reservationCodeParamsSchema,
 } from './reservations.schema.js'
 import * as resService from './reservations.service.js'
 
@@ -69,6 +70,7 @@ router.get(
   '/reservations/:code',
   requireAuth,
   requireRole('customer'),
+  validate(reservationCodeParamsSchema, 'params'),
   asyncHandler(async (req, res) => {
     const data = await resService.getMyReservationByCode(req.user.id, req.params.code)
     return ok(res, data)

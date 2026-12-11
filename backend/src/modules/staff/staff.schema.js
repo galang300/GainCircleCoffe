@@ -32,3 +32,15 @@ export const patchTableStatusSchema = Joi.object({
       'any.required': 'Status wajib diisi.',
     }),
 })
+
+export const tableIdParamsSchema = Joi.object({
+  id: Joi.string()
+    .trim()
+    .uppercase()
+    .pattern(/^T\d{2}$/)
+    .required()
+    .messages({
+      'string.pattern.base': 'ID meja tidak valid.',
+      'any.required': 'ID meja wajib diisi.',
+    }),
+})

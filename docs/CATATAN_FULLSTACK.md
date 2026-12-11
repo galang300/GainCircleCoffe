@@ -109,7 +109,7 @@ Tes otomatis: `cd backend && npm test` (22 tes, layanan AI di-mock, tidak butuh 
 
 ## 5. Deploy (free tier) dan Docker
 
-Checklist meminta aplikasi **di-deploy ke layanan gratis** dan bisa diakses publik, termasuk dari ponsel. Saat ini repo **belum punya** Dockerfile backend, `docker-compose.yml`, maupun konfigurasi deploy backend. Postgres lokal juga masih dijalankan manual dengan `docker run`.
+Checklist meminta aplikasi **di-deploy ke layanan gratis** dan bisa diakses publik, termasuk dari ponsel. Repo sekarang sudah punya `backend/Dockerfile`, `docker-compose.yml` (PostgreSQL + backend), dan blueprint Render `render.yaml`. Yang tersisa adalah membuat akun hosting dan menjalankan langkah di bawah.
 
 ### Arsitektur yang disarankan (semua gratis)
 
@@ -129,13 +129,13 @@ PostgreSQL ── Neon (free)       Layanan GEN-AI ── Hugging Face Spaces (s
 | Bagian | Layanan gratis | Perlu Docker? |
 |---|---|---|
 | Frontend | Vercel (`frontend/vercel.json` sudah ada), Netlify, atau Cloudflare Pages | Tidak. Hasil `npm run build` berupa file statis di `dist/` |
-| Backend | Render Free Web Service (Runtime: Docker) atau Koyeb | **Ya**, perlu dibuat `backend/Dockerfile` |
+| Backend | Render Free Web Service (Runtime: Docker) atau Koyeb | **Ya**, `backend/Dockerfile` sudah ada |
 | Database | Neon (PostgreSQL serverless) | Tidak |
 | GEN-AI | Hugging Face Spaces | Sudah online, tidak perlu dikerjakan tim Full-stack |
 
-### a. `backend/Dockerfile` (perlu dibuat)
+### a. `backend/Dockerfile` (sudah ada)
 
-Contoh yang bisa dipakai sebagai titik awal:
+Versi di repo memakai `node:22-slim`, menjalankan migrasi otomatis sebelum server menyala, dan punya `HEALTHCHECK`. Contoh awal yang dulu diusulkan:
 
 ```dockerfile
 FROM node:20-alpine
@@ -164,7 +164,7 @@ coverage
 - **Jangan** salin `.env` ke image. Semua rahasia diisi di dashboard hosting.
 - Uji di laptop: `docker build -t gaincircle-backend backend` lalu `docker run --env-file backend/.env -p 5000:5000 gaincircle-backend`.
 
-### b. `docker-compose.yml` untuk development lokal (opsional, disarankan)
+### b. `docker-compose.yml` untuk development lokal (sudah ada di root repo)
 
 Supaya anggota tim cukup menjalankan satu perintah (`docker compose up`):
 
@@ -199,7 +199,7 @@ Layanan GEN-AI bisa ditambahkan dari image `GEN-AI/model/api` dan `GEN-AI/assist
    DATABASE_URL="postgresql://...neon.tech/...?sslmode=require" npm run migrate
    DATABASE_URL="postgresql://...neon.tech/...?sslmode=require" npm run seed
    ```
-2. **Backend (Render):** New → Web Service → repo ini → Root Directory `backend` → Runtime **Docker** → Instance **Free** → Health Check Path `/api/v1/health`. Isi environment:
+2. **Backend (Render):** cara cepat: New → **Blueprint** → repo ini (membaca `render.yaml`, `JWT_SECRET` dibuat otomatis), lalu isi nilai rahasia yang diminta. Cara manual: New → Web Service → repo ini → Root Directory `backend` → Runtime **Docker** → Instance **Free** → Health Check Path `/api/v1/health`. Isi environment:
    - `NODE_ENV=production`, `DATABASE_URL`, `JWT_SECRET` (string acak panjang, **wajib**)
    - `CORS_ORIGIN=https://<alamat-frontend>` (boleh beberapa, pisahkan dengan koma)
    - `SMTP_*` (**wajib** di produksi, lihat bagian 8)
@@ -281,6 +281,18 @@ Status di bawah berasal dari pemeriksaan kode di cabang `feat/integrasi-genai-ba
 **`docs/`**
 1. Tambahkan bukti mockup (link Figma atau gambar) dan link aplikasi online.
 2. Catat hasil review kontrak API (siapa yang menyetujui, kapan), misalnya di `docs/KEPUTUSAN.md`.
+
+### Pembaruan (11 Desember 2026)
+
+Sudah dikerjakan di cabang `feat/integrasi-genai-backend`:
+
+- Root: README diperbarui (status, tabel pemenuhan checklist, bagian **Aplikasi online**), `docker-compose.yml`, `render.yaml`, workflow CI `backend.yml` (tes + build Docker).
+- Backend no. 1: `backend/Dockerfile` dan `.dockerignore` (diuji: `docker compose up`, migrasi, seed, login).
+- Backend no. 2: server menolak menyala bila `NODE_ENV=production` dan `JWT_SECRET` masih bawaan/pendek atau `DATABASE_URL` kosong; peringatan bila SMTP kosong. `trust proxy` aktif di produksi agar rate limit cek tiket memakai IP pengguna.
+- Backend no. 4: validasi Joi untuk `:code` (format `GC-YYMM-NNNN`), `:id` meja (`T01`…), dan `:id` pengeluaran, beserta tes.
+- Frontend no. 1: `frontend/.env.example` memakai port 5000.
+
+Masih terbuka: deploy (Neon, Render, Vercel), link Figma, screenshot versi online, backend no. 5 (aturan status meja).
 
 ### Urutan pengerjaan yang disarankan
 

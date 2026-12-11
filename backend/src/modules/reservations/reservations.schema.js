@@ -73,3 +73,17 @@ export const lookupQuerySchema = Joi.object({
       'string.pattern.base': 'Isi 4 angka terakhir nomor WhatsApp',
     }),
 })
+
+// Format kode tiket: GC-YYMM-NNNN (lihat createReservation di reservations.service.js)
+export const reservationCodeParamsSchema = Joi.object({
+  code: Joi.string()
+    .trim()
+    .uppercase()
+    .pattern(/^GC-\d{4}-\d{4,}$/)
+    .required()
+    .messages({
+      'string.pattern.base': 'Kode tiket tidak valid.',
+      'any.required': 'Kode tiket wajib diisi.',
+      'string.empty': 'Kode tiket wajib diisi.',
+    }),
+})

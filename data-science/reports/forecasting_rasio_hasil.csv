@@ -1,0 +1,17 @@
+Model,Set fitur,Data,MAE (poin %),RMSE (poin %),R2,Akurasi status,F1 macro status
+Baseline naif (rasio minggu ini),-,VALIDATION,8.6,11.07,0.815,0.752,0.726
+Baseline rata-rata 3 minggu,-,VALIDATION,8.64,11.1,0.814,0.761,0.733
+Baseline naif (rasio minggu ini),-,TEST,8.43,10.75,0.756,0.726,0.719
+Baseline rata-rata 3 minggu,-,TEST,9.14,11.34,0.728,0.718,0.717
+Ridge Regression,Dasar (7),VALIDATION,8.37,10.88,0.821,0.795,0.781
+Ridge Regression,Dasar (7),TEST,8.19,10.5,0.767,0.752,0.744
+Random Forest Regressor,Dasar (7),VALIDATION,8.02,10.29,0.84,0.778,0.75
+Random Forest Regressor,Dasar (7),TEST,8.24,10.51,0.766,0.718,0.713
+Gradient Boosting Regressor,Dasar (7),VALIDATION,8.0,10.34,0.839,0.786,0.765
+Gradient Boosting Regressor,Dasar (7),TEST,8.63,10.9,0.749,0.735,0.732
+Ridge Regression,Dengan FE (12),VALIDATION,8.08,10.46,0.835,0.778,0.76
+Ridge Regression,Dengan FE (12),TEST,8.09,10.26,0.777,0.744,0.742
+Random Forest Regressor,Dengan FE (12),VALIDATION,8.21,10.56,0.832,0.769,0.742
+Random Forest Regressor,Dengan FE (12),TEST,8.21,10.45,0.769,0.735,0.732
+Gradient Boosting Regressor,Dengan FE (12),VALIDATION,8.1,10.37,0.838,0.769,0.745
+Gradient Boosting Regressor,Dengan FE (12),TEST,8.44,10.75,0.756,0.735,0.732

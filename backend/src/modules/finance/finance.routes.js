@@ -3,9 +3,10 @@ import multer from 'multer'
 import { SALES_MAX_BYTES } from '../../config/constants.js'
 import { requireAuth, requireRole } from '../../middleware/auth.js'
 import { validate } from '../../middleware/validate.js'
-import { AppError, asyncHandler, ok } from '../../utils/errors.js'
+import { asyncHandler, ok } from '../../utils/errors.js'
 import {
   expenseBodySchema,
+  expenseIdParamsSchema,
   expensesQuerySchema,
   salesBodySchema,
   salesQuerySchema,
@@ -52,11 +53,10 @@ router.post(
 router.patch(
   '/expenses/:id',
   ...staffOrOwner,
+  validate(expenseIdParamsSchema, 'params'),
   validate(expenseBodySchema),
   asyncHandler(async (req, res) => {
-    const id = Number.parseInt(req.params.id, 10)
-    if (!Number.isFinite(id)) throw new AppError(404, 'NOT_FOUND', 'Catatan tidak ditemukan.')
-    const data = await financeService.updateExpense(id, req.body)
+    const data = await financeService.updateExpense(req.params.id, req.body)
     return ok(res, data)
   }),
 )

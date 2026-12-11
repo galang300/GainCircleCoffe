@@ -1,0 +1,37 @@
+# Jalankan database + backend sekaligus untuk development lokal:
+#   docker compose up --build
+#   docker compose exec backend node src/db/seed.js   # sekali, isi meja & akun awal
+# Frontend tetap dijalankan dengan `npm run dev` di folder frontend (VITE_API_BASE_URL=http://localhost:5000/api/v1).
+# Layanan GEN-AI memakai alamat Hugging Face dari backend/.env, atau jalankan lokal (lihat GEN-AI/README.md).
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: gain_circle_coffee
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports: ['5432:5432']
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d gain_circle_coffee']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    build: ./backend
+    env_file:
+      - path: ./backend/.env
+        required: false
+    environment:
+      # Menimpa nilai di backend/.env agar menunjuk ke container db
+      DATABASE_URL: postgresql://postgres:postgres@db:5432/gain_circle_coffee
+      NODE_ENV: development
+      PORT: 5000
+    ports: ['5000:5000']
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:
