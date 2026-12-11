@@ -1,0 +1,24 @@
+﻿kolom,tabel,tipe,keterangan,catatan
+record_id,master,string,ID unik baris sumber,-
+business_id,master,string,ID entitas asal data,Jangan gabungkan bisnis berbeda
+source_group,master,category,Kelompok asal dataset,Harus dipertahankan
+source_currency_assumed,master,string,Mata uang asal yang diasumsikan,Belum terverifikasi
+fx_idr_per_unit,master,float,Kurs referensi 27 November 2026,Bukan kurs historis
+primary_amount_idr,master,integer,Nominal utama dalam rupiah hasil asumsi kurs,Tidak selalu pendapatan atau pengeluaran
+revenue_idr,master,integer/blank,Pendapatan atau estimasi pendapatan,Tidak langsung sebanding antar-sumber
+expense_incurred_idr,master,integer/blank,Biaya yang tercatat,Pembelian kredit tidak selalu kas keluar
+stock_value_idr,master,integer/blank,Estimasi nilai persediaan,Bukan pengeluaran kas
+sme_risk_label_original,master,string,Label risiko dari dataset SME,Tidak langsung menjadi label owner
+week_start,observed/scenario,ISO date,Awal minggu (Senin),Tanggal sumber dan skenario berbeda
+revenue_7d_idr,model,integer,Total pendapatan dalam satu minggu,Data hasil konversi atau simulasi
+expense_7d_idr,model,integer,Total biaya mingguan,Tidak selalu sama dengan kas keluar
+cogs_7d_idr,model,integer,Biaya bahan baku / harga pokok,Bukan nilai stok
+payroll_7d_idr,model,integer,Biaya gaji mingguan,Bisa meningkat pada minggu pembayaran
+operating_7d_idr,model,integer,Biaya operasional mingguan,Pembelian kartu dan kas keluar perlu dipisah
+expense_revenue_ratio,model,float,Rasio biaya terhadap pendapatan,Bukan saldo kas
+revenue_change_vs_previous_week,model,float,Pertumbuhan pendapatan dari minggu sebelumnya,Dapat kosong pada minggu pertama
+estimated_inventory_waste_pct,demo,float,Asumsi persentase bahan terbuang,Bukan nilai aktual Gain Circle
+payroll_due_within_7d,demo,binary,Indikator jadwal gaji dalam tujuh hari,Dibuat untuk simulasi
+status_current_week,demo,category,Status minggu berjalan menurut aturan contoh,Bukan target model
+target_next_week_status,demo,category,Label status minggu berikutnya,Target sintetis yang belum divalidasi owner
+split_group,demo,category,"Pembagian train, validation dan test",Jangan diacak kembali secara acak per baris

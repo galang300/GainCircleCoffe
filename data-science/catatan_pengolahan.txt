@@ -1,0 +1,24 @@
+Catatan pengolahan data
+27 November 2026
+
+Data sumber
+Data berasal dari empat kelompok data publik: keuangan kedai kopi, keuangan UMKM, penjualan restoran, dan persediaan. Data pemilik Gain Circle belum tersedia.
+
+Hasil
+data_gabungan.csv: 14.916 baris dari delapan file CSV yang disusun dalam struktur kolom yang sama. Baris berasal dari bisnis yang berbeda dan tidak di-join berdasarkan tanggal.
+keuangan_mingguan.csv: 105 periode. Dengan aturan contoh, terdapat 81 Sehat, 0 Waspada, 23 Kritis, dan 1 minggu tidak lengkap.
+Data Sumber IDR/: file sumber dengan kolom rupiah tambahan.
+ringkasan_pengolahan.xlsx: pemeriksaan jumlah data, kurs, dan distribusi label.
+
+Konversi
+Nilai rupiah dihitung menggunakan kurs acuan 27 November 2026. Mata uang asal tidak disebutkan secara jelas pada CSV, jadi mata uang dan kursnya masih asumsi. Lihat asumsi_kurs.csv. Ini bukan kurs historis dan bukan angka keuangan riil Gain Circle.
+
+Pemeriksaan
+- Transfer antar-rekening dan pelunasan kartu tidak dijumlah sebagai biaya baru.
+- Penggajian alternatif tetap dipisah karena belum tentu berasal dari usaha yang sama.
+- Nilai stok bukan pembayaran kas kepada pemasok.
+- Penjualan dengan kuantitas nol/negatif tetap ada untuk pemeriksaan kualitas data.
+- Nama pegawai tidak ikut diekspor dalam hasil payroll.
+
+Penggunaan
+Master gabungan digunakan untuk pelacakan dan ETL, bukan langsung sebagai satu tabel training. Gunakan dataset di folder Modeling AE untuk percobaan model.

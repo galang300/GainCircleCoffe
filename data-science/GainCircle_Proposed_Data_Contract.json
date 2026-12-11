@@ -1,0 +1,68 @@
+{
+  "owner": "proposal_for_review_not_final",
+  "architecture": {
+    "Express": "sole writer to PostgreSQL",
+    "FastAPI": "stateless inference and SHAP",
+    "React": "dashboard only"
+  },
+  "database_daily_revenue": [
+    "date",
+    "gross_sales",
+    "discounts",
+    "refunds",
+    "net_sales",
+    "source_type",
+    "record_status"
+  ],
+  "database_expenses": [
+    "expense_id",
+    "expense_date",
+    "category",
+    "amount_idr",
+    "payment_method",
+    "description",
+    "source_type",
+    "record_status"
+  ],
+  "prediction_request_example": {
+    "period_start": "2026-11-16",
+    "period_end": "2026-11-22",
+    "reference_currency": "IDR",
+    "source_type": "synthetic_demo",
+    "is_period_complete": true,
+    "features": {
+      "revenue_7d": 4000000,
+      "expense_7d": 3200000,
+      "payroll_7d": 600000,
+      "raw_material_cost_7d": 1500000
+    },
+    "evaluation_mode": "current_period_rule_demo"
+  },
+  "prediction_response_example": {
+    "status": "Waspada",
+    "status_basis": "PROVISIONAL_70_90_RATIO_RULE",
+    "ratio": 0.8,
+    "assessment_period": "2026-11-16/2026-11-22",
+    "is_production_validated": false,
+    "source_type": "synthetic_demo",
+    "model_version": null,
+    "warnings": [
+      "Ambang hanya untuk demonstrasi; owner belum mengonfirmasi"
+    ],
+    "explanation_type": "rule_trigger",
+    "triggering_indicators": [
+      {
+        "metric": "expense_revenue_ratio",
+        "value": 0.8,
+        "rule": "0.70 < ratio <= 0.90"
+      }
+    ],
+    "shap_values": null
+  },
+  "no_data_response": {
+    "status": "BELUM_ADA_DATA",
+    "reason": "missing_revenue_or_expense",
+    "model_version": null
+  },
+  "scope_warning": "Never copy historical POS records without permission; no personal customer data; do not merge unrelated units as if same outlet"
+}

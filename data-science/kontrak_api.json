@@ -1,0 +1,59 @@
+{
+  "request_example": {
+    "business_id": "GAIN_CIRCLE_DEMO",
+    "week_start": "2026-11-16",
+    "revenue_7d_idr": 9600000,
+    "expense_7d_idr": 7872000,
+    "cogs_7d_idr": 3168000,
+    "payroll_7d_idr": 1920000,
+    "operating_7d_idr": 2784000,
+    "expense_revenue_ratio": 0.82,
+    "estimated_inventory_waste_pct": 2.4,
+    "payroll_due_within_7d": 0,
+    "week_of_year": 47,
+    "revenue_change_vs_previous_week": 0.06,
+    "data_origin": "DEMO_INPUT"
+  },
+  "response_example": {
+    "status": "WASPADA",
+    "assessment_type": "RULE_BASED_DEMO",
+    "explanation": "Rasio biaya terhadap pendapatan contoh sebesar 82%.",
+    "owner_rule_approved": false,
+    "model_version": null,
+    "currency": "IDR",
+    "data_origin": "DEMO_INPUT"
+  },
+  "missing_data_response": {
+    "status": "BELUM_ADA_DATA",
+    "assessment_type": "NO_ASSESSMENT",
+    "reason": "Data pemasukan/pengeluaran periode belum lengkap",
+    "currency": "IDR"
+  },
+  "training_model_feature_columns": [
+    "revenue_7d_idr",
+    "expense_7d_idr",
+    "cogs_7d_idr",
+    "payroll_7d_idr",
+    "operating_7d_idr",
+    "expense_revenue_ratio",
+    "net_operating_margin_proxy_idr",
+    "estimated_inventory_waste_pct",
+    "payroll_due_within_7d",
+    "week_of_year",
+    "revenue_change_vs_previous_week"
+  ],
+  "training_target": "target_next_week_status",
+  "exclude_columns": [
+    "scenario_id",
+    "scenario_profile_metadata",
+    "source_data_description",
+    "status_current_week",
+    "data_origin",
+    "target_definition",
+    "label_owner_approved",
+    "caution",
+    "split_group",
+    "week_start"
+  ],
+  "note": "Contoh format data untuk integrasi; belum menjadi kontrak API final. Semua contoh menggunakan data simulasi."
+}

@@ -54,3 +54,11 @@ Semua nilai ini sudah dipakai sebagai asumsi di kode (`frontend/src/lib/constant
 - Teks resmi aturan reservasi dan kebijakan privasi (aplikasi mengumpulkan nama, email, dan nomor WhatsApp).
 - Domain dan variabel lingkungan produksi untuk deploy.
 - Pengujian dengan backend asli, di Safari/iOS dan Firefox, dan UAT bersama owner.
+## Kesepakatan Kontrak Data & API (DS, GEN-AI, Full-Stack)
+
+| Item | Status | Rujukan | Tanggal & Persetujuan |
+|---|---|---|---|
+| Format data pelatihan & split anti-leakage (`516/129/129`) | Disepakati | `data-science/kamus_fitur.csv`, `GEN-AI/model/data/data_model_sintetis.csv` | Disepakati DS & AE (27 Nov 2026) |
+| Aturan label sementara (`<=70%` Sehat, `70–90%` Waspada, `>90%` Kritis, `BELUM_ADA_DATA`) | Provisional (menunggu konfirmasi owner) | `data-science/README.md`, `GEN-AI/model/Penjelasan_model_klasifikasi.md` | Diverifikasi ulang saat UAT owner |
+| Kontrak Backend Express ↔ FastAPI (`/predict`, `/internal/v1/assistant/answer`) | Review & Merge PR #8 | `docs/KONTRAK_FASTAPI.md`, `docs/CATATAN_FULLSTACK.md` | Menunggu merge PR #8 |
+| Kontrak Frontend ↔ Backend (`/api/v1/*`) | Disepakati | `docs/KONTRAK_API.md` | Selaras di cabang `feat/integrasi-genai-backend` |
