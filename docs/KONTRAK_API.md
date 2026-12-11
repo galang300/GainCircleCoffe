@@ -76,4 +76,4 @@ Server wajib memvalidasi ulang slot lewat, kapasitas meja (tamu ≤ kursi), dan 
 | `POST /assistant/messages` [spec] | `{text}` → `{text,intent,intent_score,sources,created_at}`. 503 `AI_UNAVAILABLE` boleh membawa `meta.fallback` (ringkasan tanpa AI) |
 | `GET /assistant/history` [spec] | `[{role,text,at,…}]` |
 
-`status` ∈ `sehat | waspada | kritis | belum`. Frontend menerima status dari server, tetapi memakai ambang 70%/90% (`src/lib/constants.js`) untuk keterangan di layar. Jika ambang berubah, ubah di kedua sisi.
+`status` ∈ `sehat | waspada | kritis | belum`. Ambang 70%/90% (disetujui owner) menjadi batas bawah: bila model menilai lebih ringan dari aturan rasio, `status` mengikuti aturan dengan `status_basis: 'ambang'`, `confidence: null`, dan penilaian model tetap dikirim di `model_status` / `model_confidence`. `status_basis` lain: `model` (status dari model) dan `aturan` (model gagal, `model_error: true`). Frontend menerima status dari server, tetapi memakai ambang 70%/90% (`src/lib/constants.js`) untuk keterangan di layar. Jika ambang berubah, ubah di kedua sisi.

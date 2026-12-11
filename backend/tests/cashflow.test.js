@@ -127,10 +127,41 @@ describe('evaluasi status kas', () => {
       main_factor: 'Bahan baku',
       model_error: false,
       model_name: 'Logistic Regression',
+      status_basis: 'model',
+      model_status: 'waspada',
     })
     expect(summary.warning.ask).toBe('Kenapa status kas bulan ini waspada?')
     expect(shap[0]).toEqual({ label: 'Bahan baku', value: 0.75 })
     expect(db.saved).toHaveLength(1)
+  })
+
+  it('status mengikuti ambang owner bila model menilai lebih ringan dari aturan', async () => {
+    db.inflow = 30_000_000
+    db.categories = [
+      { category: 'Bahan baku', total: 11_000_000 },
+      { category: 'Gaji & upah', total: 10_000_000 },
+      { category: 'Sewa & utilitas', total: 7_000_000 },
+    ]
+    modelPredict.mockResolvedValue({ status: 200, body: { ...PREDICTION, confidence: 1 } })
+    const { summary } = await cashflow.evaluate({ period: 'month' }, TODAY)
+    expect(summary.ratio).toBeCloseTo(28 / 30)
+    expect(summary).toMatchObject({
+      status: 'kritis',
+      status_basis: 'ambang',
+      model_status: 'waspada',
+      model_confidence: 1,
+      confidence: null,
+      main_factor: 'Bahan baku',
+    })
+    expect(summary.warning.ask).toBe('Kenapa status kas bulan ini kritis?')
+    expect(db.saved.at(-1)[1]).toBe('kritis')
+  })
+
+  it('model boleh menilai lebih parah dari aturan', async () => {
+    withData() // rasio 85% → aturan Waspada
+    modelPredict.mockResolvedValue({ status: 200, body: { ...PREDICTION, status: 'KRITIS' } })
+    const { summary } = await cashflow.evaluate({ period: 'month' }, TODAY)
+    expect(summary).toMatchObject({ status: 'kritis', status_basis: 'model', confidence: 0.99 })
   })
 
   it('tetap mengembalikan data mentah dengan model_error bila model mati', async () => {
