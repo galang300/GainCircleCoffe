@@ -18,3 +18,6 @@ Catatan training
 - Batas 70% dan 90% hanya aturan contoh, belum disetujui owner.
 - Angka dengan akhiran _idr sudah mengikuti konversi asumsi. Jangan dikalikan kurs lagi.
 - Jika data input tidak cukup, keluarkan status BELUM_ADA_DATA.
+
+Pembaruan 11 Desember 2026
+- Ambang 70% dan 90% sudah disetujui owner Gain Circle Coffee. Kolom label_owner_approved di dataset sintetis tetap NO karena dibuat sebelum persetujuan.

@@ -1,7 +1,7 @@
 # Forecasting Rasio Pengeluaran Minggu Depan
 
 > Dibuat otomatis oleh `data-science/scripts/model_forecasting_rasio.py`. Jangan diedit manual; jalankan ulang skripnya.
-> **Data simulasi** (`SIMULATED_DEMO_NOT_GAINCIRCLE`), bukan catatan keuangan Gain Circle. Ambang 70%/90% masih provisional.
+> **Data simulasi** (`SIMULATED_DEMO_NOT_GAINCIRCLE`), bukan catatan keuangan Gain Circle. Ambang 70%/90% sudah disetujui owner.
 
 ## Tujuan
 

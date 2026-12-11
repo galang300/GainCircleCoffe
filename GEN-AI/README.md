@@ -114,6 +114,6 @@ Lalu jalankan backend dan frontend sesuai README masing-masing. Backend memanggi
 
 ## Keterbatasan
 
-- Data latih model status kas **sintetis** dan ambang 70/90 belum disetujui owner; perlu divalidasi dengan data asli.
+- Data latih model status kas **sintetis**; perlu divalidasi dengan data asli. Ambang 70/90 sudah disetujui owner (11 Desember 2026).
 - Model status kas menilai periode berjalan, bukan meramal minggu depan (eksperimen prediksi minggu depan tidak mengalahkan baseline; lihat §2 penjelasan model).
 - Data intent ditulis tim (303 contoh). Kinerja akan naik bila ditambah pertanyaan nyata owner.

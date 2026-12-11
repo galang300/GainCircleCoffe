@@ -2,7 +2,7 @@
 
 Model machine learning yang mengklasifikasikan **status kas periode 7 hari** menjadi `SEHAT`, `WASPADA`, atau `KRITIS` dari omzet dan pengeluaran per kategori, lalu menunjukkan **kategori pengeluaran yang paling memengaruhi** status tersebut. Model disajikan melalui **REST API FastAPI** dengan dokumentasi Swagger.
 
-> ⚠️ Data latih **sintetis** (`SIMULATED_DEMO_NOT_GAINCIRCLE`) dan aturan label 70/90 **belum disetujui owner** (`label_owner_approved = NO`). Hasil di bawah menunjukkan kelayakan pipeline, belum akurasi pada keuangan Gain Circle Coffee.
+> ⚠️ Data latih **sintetis** (`SIMULATED_DEMO_NOT_GAINCIRCLE`); ambang label 70/90 **sudah disetujui owner** (11 Desember 2026), sedangkan kolom `label_owner_approved = NO` di dataset tetap karena dataset dibuat sebelum persetujuan. Hasil di bawah menunjukkan kelayakan pipeline, belum akurasi pada keuangan Gain Circle Coffee.
 
 ---
 
@@ -15,7 +15,7 @@ Pencatatan pengeluaran Gain Circle Coffee masih manual, sehingga owner sulit men
 
 **Jenis tugas:** klasifikasi multikelas (3 kelas). **Metrik utama:** F1 macro, target ≥ 0,85 pada data uji.
 
-| Kelas | Aturan label provisional (rasio pengeluaran ÷ omzet) |
+| Kelas | Aturan label (rasio pengeluaran ÷ omzet, disetujui owner) |
 |---|---|
 | `SEHAT` | ≤ 0,70 |
 | `WASPADA` | 0,70 – 0,90 |
@@ -226,7 +226,7 @@ Pemetaan 6 kategori aplikasi: `Bahan baku` → `cogs_7d_idr`; `Gaji & upah` → 
   "source_type": "synthetic_demo",
   "model_version": "status-kas-20261206",
   "is_production_validated": false,
-  "warnings": ["Ambang 70%/90% masih aturan contoh; belum disetujui owner."]
+  "warnings": []
 }
 ```
 `factors`: positif = mendorong ke arah KRITIS, negatif = ke arah SEHAT. Dipakai untuk `GET /cashflow/shap` di Express.

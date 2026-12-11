@@ -38,7 +38,7 @@ Nilai-nilai ini sengaja dipusatkan di `src/lib/constants.js` (UI) dan `src/lib/s
 
 | Hal | Yang dipakai sekarang | Status |
 |---|---|---|
-| Ambang status kas | Sehat ≤ 70%, Waspada 70–90%, Kritis > 90% | Di backlog tim masih "ilustrasi, menunggu validasi owner" |
+| Ambang status kas | Sehat ≤ 70%, Waspada 70–90%, Kritis > 90% | Disetujui owner (11 Desember 2026) |
 | Durasi sesi dan jam buka | 2 jam; 07.00–00.00 | Idem |
 | Slot yang sudah dimulai | **Tidak bisa dipesan** | Asumsi saya, mengikuti state "slot lewat" di desain |
 | Pembatalan oleh pelanggan | Tidak ada di FE; staf bisa membatalkan | Kebijakan batal/no-show belum diputuskan |

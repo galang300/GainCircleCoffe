@@ -38,7 +38,7 @@ Semua nilai ini sudah dipakai sebagai asumsi di kode (`frontend/src/lib/constant
 
 | # | Hal | Dipakai sekarang |
 |---|---|---|
-| 1 | Ambang status kas | Sehat ≤ 70%, Waspada 70–90%, Kritis > 90% |
+| 1 | Ambang status kas | Sehat ≤ 70%, Waspada 70–90%, Kritis > 90% (**disetujui owner**, 11 Desember 2026) |
 | 2 | Durasi sesi dan jam buka | 2 jam; 07.00–00.00 WIB |
 | 3 | Slot yang sudah dimulai | Tidak bisa dipesan |
 | 4 | Pembatalan oleh pelanggan | Tidak ada. Pelanggan diarahkan ke Instagram |
@@ -59,6 +59,6 @@ Semua nilai ini sudah dipakai sebagai asumsi di kode (`frontend/src/lib/constant
 | Item | Status | Rujukan | Tanggal & Persetujuan |
 |---|---|---|---|
 | Format data pelatihan & split anti-leakage (`516/129/129`) | Disepakati | `data-science/kamus_fitur.csv`, `GEN-AI/model/data/data_model_sintetis.csv` | Disepakati DS & AE (27 Nov 2026) |
-| Aturan label sementara (`<=70%` Sehat, `70–90%` Waspada, `>90%` Kritis, `BELUM_ADA_DATA`) | Provisional (menunggu konfirmasi owner) | `data-science/README.md`, `GEN-AI/model/Penjelasan_model_klasifikasi.md` | Diverifikasi ulang saat UAT owner |
+| Aturan label sementara (`<=70%` Sehat, `70–90%` Waspada, `>90%` Kritis, `BELUM_ADA_DATA`) | Disepakati (disetujui owner) | `data-science/README.md`, `GEN-AI/model/Penjelasan_model_klasifikasi.md` | Ambang 70%/90% disetujui owner Gain Circle Coffee, dicatat 11 Desember 2026 |
 | Kontrak Backend Express ↔ FastAPI (`/predict`, `/internal/v1/assistant/answer`) | Disepakati | `docs/KONTRAK_FASTAPI.md`, `docs/CATATAN_FULLSTACK.md` | Disetujui tim Full-stack (Razan Muhammad Rizqi), 11 Desember 2026. Digabung lewat PR #8 dan #12 |
 | Kontrak Frontend ↔ Backend (`/api/v1/*`) | Disepakati | `docs/KONTRAK_API.md` | Selaras di cabang `feat/integrasi-genai-backend` |

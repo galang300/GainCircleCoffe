@@ -126,7 +126,7 @@ Skip link, fokus terlihat, label terhubung ke input, galat dibacakan (`role="ale
 ## Catatan untuk yang melanjutkan
 
 - Mulailah membaca dari `src/lib/api.js` (semua pemanggilan API), `src/app/router.jsx` (peta rute dan guard peran), dan `src/pages/Reservasi.jsx` (alur reservasi).
-- Aturan domain yang masih menunggu persetujuan owner (ambang 70%/90%, durasi 2 jam, kebijakan batal/no-show, walk-in) ada di [`docs/CATATAN_DESAIN.md`](docs/CATATAN_DESAIN.md). Nilainya terpusat di `src/lib/constants.js`.
+- Ambang status kas 70%/90% sudah disetujui owner. Aturan domain yang masih menunggu persetujuan owner (durasi 2 jam, kebijakan batal/no-show, walk-in) ada di [`docs/CATATAN_DESAIN.md`](docs/CATATAN_DESAIN.md). Nilainya terpusat di `src/lib/constants.js`.
 - Logo dan stiker adalah hasil penelusuran/SVG sederhana. Ganti dengan aset resmi bila tersedia.
 - Detail verifikasi dan batasannya: [`docs/QA.md`](docs/QA.md).
 

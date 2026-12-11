@@ -11,7 +11,7 @@ import pandas as pd
 BASE_DIR = Path(__file__).resolve().parent.parent
 DEFAULT_MODEL_PATH = BASE_DIR / "models" / "model_bundle.joblib"
 
-# Aturan label provisional (sama dengan dataset, belum disetujui owner)
+# Ambang label (sama dengan dataset, disetujui owner 11 Desember 2026)
 RATIO_SEHAT_MAX = 0.70     # rasio <= 0,70        -> SEHAT
 RATIO_WASPADA_MAX = 0.90   # 0,70 < rasio <= 0,90 -> WASPADA, > 0,90 -> KRITIS
 NEAR_THRESHOLD = 0.03      # jarak ke ambang yang memicu peringatan "mepet ambang"
@@ -129,7 +129,7 @@ class ModelService:
             factors = self._faktor_per_kategori(contrib[i])
             expense_factors = [f for f in factors if f["category"] != KATEGORI["revenue"]]
 
-            warnings = ["Ambang 70%/90% masih aturan contoh; belum disetujui owner."]
+            warnings: list[str] = []
             jarak = min(abs(ratio - RATIO_SEHAT_MAX), abs(ratio - RATIO_WASPADA_MAX))
             if jarak <= NEAR_THRESHOLD:
                 warnings.append(f"Rasio {ratio:.1%} berada dekat ambang status; pantau pengeluaran berikutnya.")

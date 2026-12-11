@@ -57,7 +57,7 @@ export const CATEGORY_COLORS = {
   Lainnya: '#D5CAB4',
 }
 
-/** Ambang status kas: rasio pengeluaran / omzet (keputusan final #4; menunggu validasi owner). */
+/** Ambang status kas: rasio pengeluaran / omzet (keputusan final #4; disetujui owner 11 Desember 2026). */
 export const THRESHOLDS = { sehat: 0.7, kritis: 0.9 }
 export const PURPOSES = ['Nongkrong', 'Komunitas', 'Ulang tahun', 'Meeting / kerja']
 

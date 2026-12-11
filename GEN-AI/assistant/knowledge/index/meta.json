@@ -1,7 +1,7 @@
 {
   "signature": {
     "embedding_model": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
-    "glossary_sha256": "2a63e41a5c6a671db912b316d2afa73e9144bf0167af12dd7d6b216d7b835bc7"
+    "glossary_sha256": "47ca8f5d50dc317d7236e8f6d6d6896379c219c475be40590f46620d59fee16b"
   },
   "ids": [
     "status_kas",

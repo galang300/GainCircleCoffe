@@ -3,7 +3,7 @@
 Dokumen ini merangkum seluruh proses pengolahan data (*data wrangling*), analisis eksploratif (EDA), penyusunan kamus data, pelabelan sementara, dan penyediaan dataset untuk modul **Pengendalian Pengeluaran Operasional & Kesehatan Arus Kas** pada sistem **Gain Circle Coffee** (Surabaya).
 
 > [!IMPORTANT]
-> **Status Data & Aturan Label:** Data pemodelan saat ini merupakan **data publik dan data simulasi/sintetis** (`SIMULATED_DEMO_NOT_GAINCIRCLE`), **bukan** catatan keuangan riil Gain Circle Coffee. Ambang rasio `≤ 70%` (**Sehat**), `70–90%` (**Waspada**), dan `> 90%` (**Kritis**) berstatus **provisional / aturan contoh** dan menunggu persetujuan final pemilik UMKM (`label_owner_approved = NO`).
+> **Status Data & Aturan Label:** Data pemodelan saat ini merupakan **data publik dan data simulasi/sintetis** (`SIMULATED_DEMO_NOT_GAINCIRCLE`), **bukan** catatan keuangan riil Gain Circle Coffee. Ambang rasio `≤ 70%` (**Sehat**), `70–90%` (**Waspada**), dan `> 90%` (**Kritis**) sudah disetujui owner Gain Circle Coffee (dicatat 11 Desember 2026). Kolom `label_owner_approved = NO` di dataset sintetis tetap apa adanya karena dataset dibuat sebelum persetujuan; kolom itu tidak dipakai sebagai fitur.
 
 ---
 
@@ -57,14 +57,14 @@ Seluruh proses wrangling yang dapat direproduksi tersimpan di `proses_data.py` (
 
 ### Ringkasan Hasil Pemeriksaan (`hasil_pemeriksaan.csv` & `GainCircle_PreMeeting_Technical_Notes.md`)
 - **Total baris gabungan lintas sumber:** 14.916 baris (gabungan vertikal untuk audit ETL, **bukan** untuk dilatih langsung sebagai satu tabel).
-- **Agregasi mingguan data coffee (`keuangan_mingguan.csv`):** 105 periode mingguan → dengan aturan contoh 70%/90% diperoleh **81 Sehat, 0 Waspada, 23 Kritis, dan 1 minggu tidak lengkap**.
+- **Agregasi mingguan data coffee (`keuangan_mingguan.csv`):** 105 periode mingguan → dengan ambang 70%/90% diperoleh **81 Sehat, 0 Waspada, 23 Kritis, dan 1 minggu tidak lengkap**.
 - **Temuan Kritis:** Seluruh 23 minggu berstatus Kritis terjadi pada minggu pembayaran gaji (*payroll*). Ketika diuji dengan *4-week rolling window* (102 window), seluruhnya menjadi Sehat. Hal ini membuktikan klasifikasi sangat sensitif terhadap jendela waktu agregasi dan ketiadaan kelas `Waspada` pada data publik mentah.
 
 ### Rekomendasi Solusi untuk Tim
 1. **Gunakan `BELUM_ADA_DATA` sebagai Pengaman:** Jika omzet atau pengeluaran periode berjalan belum tercatat, sistem wajib menampilkan status `belum` (bukan memaksa klasifikasi Kritis).
 2. **Gunakan Skenario Sintetis Seimbang untuk Pipeline ML:** Karena data publik mentah tidak memiliki kelas `Waspada`, tim menyepakati penggunaan `data_model_sintetis.csv` (774 baris dengan distribusi kelas seimbang) untuk melatih dan mengevaluasi pipeline klasifikasi 3 kelas serta penjelasan faktor penyebabnya.
 3. **Pemisahan Fitur Anti-Leakage:** Kolom `expense_revenue_ratio` dan margin tidak boleh dipakai sebagai fitur jika ingin membaca kontribusi masing-masing kategori (`cogs`, `payroll`, `operating`).
-4. **Validasi Owner Tetap Wajib:** Seluruh angka dan status di aplikasi diberi catatan bahwa ambang 70%/90% masih menunggu konfirmasi akhir pemilik Gain Circle Coffee.
+4. **Ambang Disetujui Owner:** Ambang 70%/90% sudah disetujui owner Gain Circle Coffee (dicatat 11 Desember 2026). Validasi berikutnya cukup memastikan model tetap akurat saat data asli Gain Circle tersedia.
 
 ### Analisis Pertanyaan Bisnis pada Data Model (`reports/analisis_pertanyaan_bisnis.md`)
 Skrip `scripts/analisis_pertanyaan_bisnis.py` memeriksa ketepatan data lebih dulu (total kategori = total pengeluaran, rasio, label vs ambang, nilai kosong, duplikat), lalu menjawab ketiga pertanyaan bisnis dengan angka:
@@ -104,7 +104,7 @@ Sumber lengkap: `kamus_fitur.csv` (23 kolom utama dari master ETL dan dataset pe
 | `revenue_change_vs_previous_week` | model | float | Pertumbuhan pendapatan dari minggu sebelumnya | Dapat kosong pada minggu pertama |
 | `estimated_inventory_waste_pct` | demo | float | Asumsi persentase bahan terbuang | Bukan nilai aktual Gain Circle |
 | `payroll_due_within_7d` | demo | binary | Indikator jadwal gaji dalam tujuh hari | Dibuat untuk simulasi |
-| `status_current_week` | demo | category | Status minggu berjalan menurut aturan contoh | Target klasifikasi periode berjalan |
+| `status_current_week` | demo | category | Status minggu berjalan menurut ambang 70%/90% | Target klasifikasi periode berjalan |
 | `target_next_week_status` | demo | category | Label status minggu berikutnya | Target sintetis yang belum divalidasi owner |
 | `split_group` | demo | category | Pembagian `TRAIN`, `VALIDATION`, dan `TEST` | Jangan diacak kembali secara acak per baris |
 
@@ -148,6 +148,6 @@ python data-science/scripts/model_forecasting_rasio.py      # butuh pandas, scik
 ## 7. Keterbatasan Data & Solusi
 
 1. **Bukan Data Riil UMKM:** Dataset model (`data_model_sintetis.csv`) merupakan simulasi terstruktur karena catatan historis lengkap dari Gain Circle Coffee belum tersedia.
-2. **Aturan Label Bersifat Provisional:** Batas `70% / 90%` berasal dari acuan umum F&B dan belum disetujui secara formal oleh owner.
+2. **Aturan Label:** Batas `70% / 90%` berasal dari acuan umum F&B dan sudah disetujui owner Gain Circle Coffee (dicatat 11 Desember 2026). Label pada dataset sintetis tetap hasil simulasi, bukan penilaian owner atas minggu tertentu.
 3. **Variasi Kategori Terbatas:** Pada data sintetis, proporsi gaji berada pada rentang sempit (sekitar 12–17%). Karena itu pemilihan model di `GEN-AI/model/Penjelasan_model_klasifikasi.md` memprioritaskan model yang lolos uji skenario ekstrem (lonjakan bahan baku, lonjakan gaji, dan pengeluaran melebihi omzet).
 4. **Kurs Asumsi:** Konversi mata uang pada 4 sumber publik menggunakan kurs referensi tanggal `2026-11-27` (`asumsi_kurs.csv`), bukan kurs historis transaksi.

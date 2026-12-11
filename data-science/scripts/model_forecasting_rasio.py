@@ -26,7 +26,7 @@ ROOT = Path(__file__).resolve().parents[2]
 DATA_PATH = ROOT / "GEN-AI" / "model" / "data" / "data_model_sintetis.csv"
 OUT_DIR = ROOT / "data-science" / "reports"
 RANDOM_STATE = 42
-BATAS_WASPADA, BATAS_KRITIS = 0.70, 0.90  # aturan provisional, belum disetujui owner
+BATAS_WASPADA, BATAS_KRITIS = 0.70, 0.90  # ambang disetujui owner (11 Desember 2026)
 ORDER = ["SEHAT", "WASPADA", "KRITIS"]
 
 
@@ -177,7 +177,7 @@ fe = fe.reset_index()
 laporan = f"""# Forecasting Rasio Pengeluaran Minggu Depan
 
 > Dibuat otomatis oleh `data-science/scripts/model_forecasting_rasio.py`. Jangan diedit manual; jalankan ulang skripnya.
-> **Data simulasi** (`SIMULATED_DEMO_NOT_GAINCIRCLE`), bukan catatan keuangan Gain Circle. Ambang 70%/90% masih provisional.
+> **Data simulasi** (`SIMULATED_DEMO_NOT_GAINCIRCLE`), bukan catatan keuangan Gain Circle. Ambang 70%/90% sudah disetujui owner.
 
 ## Tujuan
 

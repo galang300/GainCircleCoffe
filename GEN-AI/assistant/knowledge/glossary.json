@@ -18,7 +18,7 @@
       "tanya_status_kas",
       "prediksi_status"
     ],
-    "content": "Ambang status kesehatan arus kas Gain Circle Coffee dihitung dari rasio pengeluaran terhadap omzet pada periode berjalan: Sehat jika rasio paling tinggi 70%, Waspada jika rasio di atas 70% sampai 90%, dan Kritis jika rasio di atas 90%. Ambang 70/90 masih aturan provisional yang belum disetujui owner. Status ditentukan oleh model klasifikasi dari omzet dan pengeluaran per kategori. Jika omzet nol atau data belum lengkap, status berlabel 'belum' (Belum ada data) dan asisten tidak menyebut angka."
+    "content": "Ambang status kesehatan arus kas Gain Circle Coffee dihitung dari rasio pengeluaran terhadap omzet pada periode berjalan: Sehat jika rasio paling tinggi 70%, Waspada jika rasio di atas 70% sampai 90%, dan Kritis jika rasio di atas 90%. Ambang 70/90 sudah disetujui owner Gain Circle Coffee. Status ditentukan oleh model klasifikasi dari omzet dan pengeluaran per kategori. Jika omzet nol atau data belum lengkap, status berlabel 'belum' (Belum ada data) dan asisten tidak menyebut angka."
   },
   {
     "id": "rasio_pengeluaran",
