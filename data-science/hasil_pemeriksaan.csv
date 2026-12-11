@@ -1,0 +1,8 @@
+﻿indikator,jumlah,catatan
+Baris seluruh sumber,14916,"Gabungan vertikal, bukan satu usaha"
+Agregasi mingguan,105,Mencakup satu minggu tidak lengkap
+Sehat (aturan demo),81,Belum disetujui owner
+Waspada (aturan demo),0,Kelas tidak tersedia dalam data minggu utama
+Kritis (aturan demo),23,Pola pembayaran gaji memengaruhi rasio
+Periode tidak lengkap,1,Bukan label ML
+Skenario model,774,Data buatan untuk uji pipeline
