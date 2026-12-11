@@ -122,6 +122,6 @@ Catat jawaban owner pada pertemuan demo Minggu 4 untuk dimasukkan ke `docs/KEPUT
 | # | Pertanyaan untuk Owner | Jawaban Owner | Tindak Lanjut |
 |---|---|---|---|
 | 1 | Apakah ambang **Sehat ≤ 70%**, **Waspada 70–90%**, **Kritis > 90%** sudah sesuai dengan kondisi operasional Gain Circle Coffee? | `[x] Setuju` (dicatat 11 Desember 2026) | Tidak ada perubahan konstanta |
-| 2 | Jika kafe tutup atau omzet harian `Rp0`, apakah tetap dicatat libur/tidak dinilai, bukan dianggap Kritis? | `[ ] Ya  [ ] Tidak` | Konfirmasi ke tim Full-Stack |
-| 3 | Apakah tersedia data catatan pengeluaran/omzet riil (tanpa identitas pelanggan) untuk validasi tambahan? | `[ ] Ada  [ ] Belum ada` | Jika belum ada, pertahankan label `provisional / sintetis` |
-| 4 | Apakah 6 kategori pengeluaran (`Bahan baku`, `Gaji & upah`, `Sewa & utilitas`, `Marketing & event`, `Peralatan & perawatan`, `Lainnya`) sudah sesuai kebutuhan pencatatan harian? | `[ ] Sesuai  [ ] Tambah/Ubah: ___` | Sesuaikan jika ada perubahan |
+| 2 | Jika kafe tutup atau omzet harian `Rp0`, apakah tetap dicatat libur/tidak dinilai, bukan dianggap Kritis? | `[ya] Ya  [ ] Tidak` | Konfirmasi ke tim Full-Stack |
+| 3 | Apakah tersedia data catatan pengeluaran/omzet riil (tanpa identitas pelanggan) untuk validasi tambahan? | `[ya] Ada  [ ] Belum ada` | Jika belum ada, pertahankan label `provisional / sintetis` |
+| 4 | Apakah 6 kategori pengeluaran (`Bahan baku`, `Gaji & upah`, `Sewa & utilitas`, `Marketing & event`, `Peralatan & perawatan`, `Lainnya`) sudah sesuai kebutuhan pencatatan harian? | `[ sesuai] Sesuai  [ ] Tambah/Ubah: ___` | Sesuaikan jika ada perubahan |
