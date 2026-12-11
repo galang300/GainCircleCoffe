@@ -1,10 +1,12 @@
 import app from './app.js'
-import { env } from './config/env.js'
+import { assertProductionEnv, env } from './config/env.js'
 import { pool } from './db/pool.js'
 import { startTelegramBot } from './integrations/telegram.js'
 import { reconcileReservationsAndTables } from './modules/reservations/reconcile.service.js'
 
 const RECONCILE_INTERVAL_MS = 30_000
+
+assertProductionEnv()
 
 const server = app.listen(env.port, () => {
   console.log(`[backend] Gain Circle API running at http://localhost:${env.port}/api/v1`)

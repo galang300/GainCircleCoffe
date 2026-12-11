@@ -459,6 +459,47 @@ describe('Gain Circle Core Backend API', () => {
     expect(okStatus.body.data).toHaveLength(10)
   })
 
+  it('Joi memvalidasi parameter URL (kode tiket, ID meja, ID pengeluaran)', async () => {
+    await request(app).post('/api/v1/staff/auth/login').send({
+      email: 'staf@gaincircle.id',
+      password: 'staf12345',
+    })
+    const verify = await request(app).post('/api/v1/staff/auth/otp/verify').send({
+      email: 'staf@gaincircle.id',
+      code: mem.lastOtpSent.code,
+    })
+    const auth = { Authorization: `Bearer ${verify.body.data.token}` }
+
+    const badCode = await request(app).get('/api/v1/staff/reservations/bukan-kode').set(auth)
+    expect(badCode.status).toBe(422)
+    expect(badCode.body.error.code).toBe('VALIDATION')
+    expect(badCode.body.error.fields.code).toBe('Kode tiket tidak valid.')
+
+    const badPatch = await request(app)
+      .patch('/api/v1/staff/reservations/DROP%20TABLE')
+      .set(auth)
+      .send({ action: 'check_in' })
+    expect(badPatch.status).toBe(422)
+
+    const badTable = await request(app)
+      .patch('/api/v1/staff/tables/meja-1/status')
+      .set(auth)
+      .send({ status: 'kosong' })
+    expect(badTable.status).toBe(422)
+    expect(badTable.body.error.fields.id).toBe('ID meja tidak valid.')
+
+    const badExpense = await request(app)
+      .patch('/api/v1/expenses/abc')
+      .set(auth)
+      .send({ date: '2026-12-10', category: 'Bahan baku', amount: 1000 })
+    expect(badExpense.status).toBe(422)
+    expect(badExpense.body.error.fields.id).toBe('ID catatan tidak valid.')
+
+    // Kode berformat benar tapi tidak ada tetap 404 (lolos validasi)
+    const missing = await request(app).get('/api/v1/staff/reservations/gc-2612-9999').set(auth)
+    expect(missing.status).toBe(404)
+  })
+
   it('Reservations: Joi validation, idempotency, double-booking 409, and lookup rate limit 429', async () => {
     const custLogin = await request(app).post('/api/v1/auth/login').send({
       email: 'raka@email.com',

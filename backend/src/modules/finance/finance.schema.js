@@ -55,3 +55,12 @@ export const salesBodySchema = Joi.object({
     'number.positive': 'Nominal harus lebih dari 0',
   }),
 })
+
+export const expenseIdParamsSchema = Joi.object({
+  id: Joi.number().integer().positive().required().messages({
+    'number.base': 'ID catatan tidak valid.',
+    'number.integer': 'ID catatan tidak valid.',
+    'number.positive': 'ID catatan tidak valid.',
+    'any.required': 'ID catatan wajib diisi.',
+  }),
+})

@@ -1,11 +1,13 @@
 import { Router } from 'express'
 import { requireAuth, requireRole } from '../../middleware/auth.js'
 import { validate } from '../../middleware/validate.js'
+import { reservationCodeParamsSchema } from '../reservations/reservations.schema.js'
 import { asyncHandler, ok } from '../../utils/errors.js'
 import {
   patchReservationSchema,
   patchTableStatusSchema,
   staffReservationsQuerySchema,
+  tableIdParamsSchema,
 } from './staff.schema.js'
 import * as staffService from './staff.service.js'
 
@@ -24,6 +26,7 @@ router.get(
 
 router.get(
   '/staff/reservations/:code',
+  validate(reservationCodeParamsSchema, 'params'),
   asyncHandler(async (req, res) => {
     const data = await staffService.getStaffReservation(req.params.code)
     return ok(res, data)
@@ -32,6 +35,7 @@ router.get(
 
 router.patch(
   '/staff/reservations/:code',
+  validate(reservationCodeParamsSchema, 'params'),
   validate(patchReservationSchema),
   asyncHandler(async (req, res) => {
     const data = await staffService.actOnReservation(req.params.code, req.body, req.user)
@@ -49,6 +53,7 @@ router.get(
 
 router.patch(
   '/staff/tables/:id/status',
+  validate(tableIdParamsSchema, 'params'),
   validate(patchTableStatusSchema),
   asyncHandler(async (req, res) => {
     const data = await staffService.updateTableStatus(req.params.id, req.body.status, req.user)

@@ -11,6 +11,9 @@ import staffRoutes from './modules/staff/staff.routes.js'
 
 const app = express()
 
+// Render/Koyeb meneruskan permintaan lewat satu proxy: req.ip harus IP pengguna (dipakai rate limit cek tiket)
+if (env.nodeEnv === 'production') app.set('trust proxy', 1)
+
 app.use(helmet())
 app.use(
   cors({

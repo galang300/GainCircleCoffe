@@ -7,6 +7,8 @@ const toInt = (val, fallback) => {
   return Number.isFinite(n) ? n : fallback
 }
 
+const DEFAULT_JWT_SECRET = 'dev_secret_change_me_in_production_32chars'
+
 export const env = {
   port: toInt(process.env.PORT, 5000),
   nodeEnv: process.env.NODE_ENV || 'development',
@@ -19,7 +21,7 @@ export const env = {
     user: process.env.PGUSER || 'postgres',
     password: process.env.PGPASSWORD || 'postgres',
   },
-  jwtSecret: process.env.JWT_SECRET || 'dev_secret_change_me_in_production_32chars',
+  jwtSecret: process.env.JWT_SECRET || DEFAULT_JWT_SECRET,
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '1d',
   otp: {
     expiresMinutes: toInt(process.env.OTP_EXPIRES_MINUTES, 5),
@@ -46,4 +48,22 @@ export const env = {
     pass: process.env.SMTP_PASS || '',
     from: process.env.SMTP_FROM || '"Gain Circle Coffee" <no-reply@gaincircle.id>',
   },
+}
+
+// Dipanggil saat server menyala (bukan saat tes). Mencegah deploy produksi dengan konfigurasi berbahaya.
+export const assertProductionEnv = () => {
+  if (env.nodeEnv !== 'production') return
+  const problems = []
+  if (env.jwtSecret === DEFAULT_JWT_SECRET || env.jwtSecret.length < 32) {
+    problems.push('JWT_SECRET wajib diisi string acak minimal 32 karakter')
+  }
+  if (!env.databaseUrl && env.pg.host === 'localhost') {
+    problems.push('DATABASE_URL belum diisi (mis. connection string Neon dengan ?sslmode=require)')
+  }
+  if (problems.length) {
+    throw new Error(`Konfigurasi produksi belum lengkap: ${problems.join('; ')}`)
+  }
+  if (!env.smtp.host && !env.otp.disabled) {
+    console.warn('[backend] PERINGATAN: SMTP_HOST kosong, kode OTP hanya tercetak di log dan tidak terkirim ke email')
+  }
 }

@@ -1,0 +1,48 @@
+# Blueprint Render untuk backend Express (free tier).
+# Render → New → Blueprint → pilih repo ini. Nilai bertanda sync: false diisi di dashboard Render (rahasia, tidak di-commit).
+# Database memakai Neon (PostgreSQL gratis); frontend di Vercel (frontend/vercel.json). Panduan: docs/CATATAN_FULLSTACK.md bagian 5
+services:
+  - type: web
+    name: gaincircle-backend
+    runtime: docker
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    plan: free
+    region: singapore
+    healthCheckPath: /api/v1/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false # connection string Neon, akhiri dengan ?sslmode=require
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRES_IN
+        value: 1d
+      - key: CORS_ORIGIN
+        sync: false # https://<proyek>.vercel.app (pisahkan dengan koma bila lebih dari satu)
+      - key: ML_API_URL
+        value: https://samudragalang300306-gaincircle-model-api.hf.space
+      - key: ASSISTANT_API_URL
+        value: https://samudragalang300306-gaincircle-assistant.hf.space
+      - key: INTERNAL_API_KEY
+        sync: false
+      - key: AI_TIMEOUT_MS
+        value: '15000'
+      - key: OTP_DISABLED
+        value: 'false'
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        value: '587'
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: SMTP_FROM
+        sync: false
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_ALLOWED_CHAT_IDS
+        sync: false
