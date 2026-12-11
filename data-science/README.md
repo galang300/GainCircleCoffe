@@ -66,6 +66,16 @@ Seluruh proses wrangling yang dapat direproduksi tersimpan di `proses_data.py` (
 3. **Pemisahan Fitur Anti-Leakage:** Kolom `expense_revenue_ratio` dan margin tidak boleh dipakai sebagai fitur jika ingin membaca kontribusi masing-masing kategori (`cogs`, `payroll`, `operating`).
 4. **Validasi Owner Tetap Wajib:** Seluruh angka dan status di aplikasi diberi catatan bahwa ambang 70%/90% masih menunggu konfirmasi akhir pemilik Gain Circle Coffee.
 
+### Analisis Pertanyaan Bisnis pada Data Model (`reports/analisis_pertanyaan_bisnis.md`)
+Skrip `scripts/analisis_pertanyaan_bisnis.py` memeriksa ketepatan data lebih dulu (total kategori = total pengeluaran, rasio, label vs ambang, nilai kosong, duplikat), lalu menjawab ketiga pertanyaan bisnis dengan angka:
+- **P1:** 774 minggu → 275 Sehat, 220 Waspada, 279 Kritis; profil biaya menentukan sebagian besar status, tetapi tiap profil tetap punya minggu yang berpindah kelas.
+- **P2:** **Operasional lain** (sewa, utilitas, marketing, peralatan, lainnya) adalah pemicu utama: porsinya +48,6 poin lebih tinggi pada minggu Kritis dibanding Sehat, dan menjadi kategori dengan lonjakan terbesar pada 79 dari 91 kejadian status memburuk. Bahan baku dan gaji relatif stabil.
+- **P3:** aturan `BELUM_ADA_DATA` diterapkan di backend; minggu gajian perlu dibaca bersama tren beberapa minggu.
+
+```bash
+python data-science/scripts/analisis_pertanyaan_bisnis.py   # butuh pandas
+```
+
 ---
 
 ## 5. Kamus Data (*Data Dictionary*)
@@ -116,6 +126,22 @@ Pemisahan dilakukan berdasarkan **entitas kafe (`scenario_id`)**, bukan acak per
    - `Gaji & upah` → `payroll_7d_idr`
    - `Sewa & utilitas` + `Marketing & event` + `Peralatan & perawatan` + `Lainnya` → `operating_7d_idr`
    *(Detail kontrak antar-layanan tercantum di `docs/KONTRAK_FASTAPI.md`).*
+
+---
+
+## 6b. Model Regresi / Forecasting Rasio Minggu Depan (`reports/forecasting_rasio.md`)
+
+Model klasifikasi di `GEN-AI/model` menilai minggu **berjalan**. Untuk peringatan dini, `scripts/model_forecasting_rasio.py` meramal **rasio pengeluaran ÷ omzet minggu depan** (regresi), lalu memetakannya ke Sehat/Waspada/Kritis.
+
+- **Data & split:** `data_model_sintetis.csv`, target `expense_revenue_ratio` minggu berikutnya per kafe; memakai `split_group` per kafe (dicek otomatis tidak ada kafe di dua bagian). Tuning `GridSearchCV` + `GroupKFold` hanya di TRAIN, pemilihan model dari VALIDATION.
+- **Model yang dibandingkan:** baseline naif (rasio minggu ini), baseline rata-rata 3 minggu, Ridge Regression, Random Forest Regressor, Gradient Boosting Regressor, masing-masing dengan 7 fitur dasar dan 12 fitur (tambahan lag, rata-rata bergulir, perubahan omzet 3 minggu).
+- **Metrik:** MAE, RMSE (poin persen rasio), R², serta akurasi dan F1 macro status minggu depan.
+- **Hasil singkat:** semua model hanya sedikit lebih baik dari baseline naif (kurang dari 1 poin MAE, ±8 poin). Model dengan MAE VALIDATION terkecil (Gradient Boosting) justru kalah dari baseline di TEST; model yang konsisten mengalahkan baseline di VALIDATION dan TEST tercantum di laporan. Kesimpulannya: pada data ini rasio minggu depan sebagian besar mengikuti rasio minggu ini, sehingga forecasting berguna sebagai peringatan, bukan kepastian.
+- **Integrasi:** belum dipasang di backend. Bila dipakai, sajikan lewat FastAPI seperti `GEN-AI/model/api`.
+
+```bash
+python data-science/scripts/model_forecasting_rasio.py      # butuh pandas, scikit-learn (±20 detik)
+```
 
 ---
 
