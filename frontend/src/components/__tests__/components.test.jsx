@@ -7,7 +7,7 @@ import Button from '../ui/Button'
 import { TextField } from '../ui/Fields'
 import FloorPlan from '../../features/reservation/FloorPlan'
 import Ticket from '../../features/reservation/Ticket'
-import { RatioMeter } from '../../features/cashflow/charts'
+import { NetBars, RatioMeter } from '../../features/cashflow/charts'
 
 const Otp = ({ onChange }) => {
   const [v, setV] = useState('')
@@ -98,5 +98,33 @@ describe('komponen', () => {
   it('RatioMeter punya alternatif teks untuk pembaca layar', () => {
     render(<RatioMeter ratio={0.82} />)
     expect(screen.getByRole('img')).toHaveAttribute('aria-label', expect.stringContaining('82%'))
+  })
+})
+
+describe('NetBars', () => {
+  const bar = (label) => screen.getByTestId(`net-bar-${label}`)
+
+  it('menggambar batang negatif di bawah garis nol, bukan dipotong ke 0', () => {
+    render(
+      <NetBars
+        data={[
+          { label: 'Nov', inflow: 9e6, outflow: 6e6 },
+          { label: 'Des', inflow: 11e6, outflow: 12e6 },
+        ]}
+      />,
+    )
+    const pos = bar('Nov')
+    const neg = bar('Des')
+    expect(Number(neg.getAttribute('height'))).toBeGreaterThan(0)
+    // batang negatif mulai dari garis nol (tepat di bawah dasar batang positif)
+    const zeroY = Number(pos.getAttribute('y')) + Number(pos.getAttribute('height'))
+    expect(Number(neg.getAttribute('y'))).toBeCloseTo(zeroY)
+    expect(neg.getAttribute('fill')).toBe('#FC2685')
+    expect(screen.getAllByText('-1.0')).toHaveLength(2) // label grafik + tabel screen reader
+  })
+
+  it('tetap aman bila semua periode bernilai nol', () => {
+    render(<NetBars data={[{ label: 'Jan', inflow: 0, outflow: 0 }]} />)
+    expect(Number(bar('Jan').getAttribute('height'))).toBe(0)
   })
 })
