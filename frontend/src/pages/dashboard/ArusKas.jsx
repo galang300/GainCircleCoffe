@@ -127,6 +127,14 @@ export default function ArusKas() {
                     Rasio pengeluaran / omzet {percent(s.ratio)}. Batas Sehat ≤ {percent(THRESHOLDS.sehat)},
                     Kritis &gt; {percent(THRESHOLDS.kritis)}.
                     {s.confidence != null && <> Model memberi keyakinan {percent(s.confidence)}.</>}
+                    {s.status_basis === 'ambang' && s.model_status && (
+                      <>
+                        {' '}
+                        Status mengikuti ambang yang disetujui owner; model menilai{' '}
+                        {CASH_STATUS[s.model_status]?.label ?? s.model_status}
+                        {s.model_confidence != null && <> ({percent(s.model_confidence)})</>}.
+                      </>
+                    )}
                   </p>
                   <div className="mt-5 max-w-xl">
                     <RatioMeter ratio={s.ratio} />

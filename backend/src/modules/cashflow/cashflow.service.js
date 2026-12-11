@@ -20,6 +20,7 @@ const MONTHS_LONG = [
   'Desember',
 ]
 const STATUS_LABEL = { sehat: 'Sehat', waspada: 'Waspada', kritis: 'Kritis' }
+const SEVERITY = { sehat: 0, waspada: 1, kritis: 2 }
 const SERIES_LENGTH = 6
 
 // Pemetaan 6 kategori pengeluaran ke 3 input biaya model (docs/KONTRAK_FASTAPI.md)
@@ -291,14 +292,22 @@ export async function evaluate({ period = 'month', category } = {}, today = toda
   const info = prediction ? await modelInfo() : null
   const modelStatus = prediction?.status?.toLowerCase()
   const modelOk = Boolean(STATUS_LABEL[modelStatus])
-  const status = modelOk ? modelStatus : cashStatus(ratio)
+  // Ambang 70%/90% disetujui owner dan menjadi batas bawah: model boleh menilai lebih parah,
+  // tetapi tidak boleh lebih ringan dari aturan (mis. rasio 93% tetap Kritis walau model menilai Waspada).
+  const ruleStatus = cashStatus(ratio)
+  const byRule = !modelOk || SEVERITY[ruleStatus] > SEVERITY[modelStatus]
+  const status = byRule ? ruleStatus : modelStatus
   const mainFactor = modelOk ? prediction.main_factor || null : null
 
   const summary = {
     ...base,
     status,
     ratio,
-    confidence: modelOk ? prediction.confidence : null,
+    // Keyakinan model hanya ditampilkan bila status memang berasal dari model
+    confidence: modelOk && !byRule ? prediction.confidence : null,
+    status_basis: !modelOk ? 'aturan' : byRule ? 'ambang' : 'model',
+    model_status: modelOk ? modelStatus : null,
+    model_confidence: modelOk ? prediction.confidence : null,
     main_factor: mainFactor,
     warning: buildWarning(status, ratio, mainFactor, r.period),
     model_error: !modelOk,

@@ -34,6 +34,9 @@ export function formatStatus(s) {
     `Pemasukan: ${rupiahJt(s.inflow)} | Pengeluaran: ${rupiahJt(s.outflow)}`,
   ]
   if (s.confidence != null) lines.push(`Keyakinan model: ${Math.round(s.confidence * 100)}%`)
+  if (s.status_basis === 'ambang' && s.model_status) {
+    lines.push(`Status mengikuti ambang owner; model menilai ${s.model_status}.`)
+  }
   if (s.main_factor) lines.push(`Faktor utama: ${s.main_factor}`)
   if (s.model_error) lines.push('Catatan: model sedang tidak tersedia, status dihitung dari aturan rasio.')
   if (s.warning) lines.push('', `Peringatan: ${s.warning.title}`)
