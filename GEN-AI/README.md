@@ -94,7 +94,7 @@ Integrasi ke aplikasi ada di backend Express (`backend/src/modules/cashflow/`, `
 |---|---|
 | Kontrak API bersama tim Full-stack | [`docs/KONTRAK_API.md`](../docs/KONTRAK_API.md) (frontend ↔ backend), [`docs/KONTRAK_FASTAPI.md`](../docs/KONTRAK_FASTAPI.md) (backend ↔ GEN-AI) |
 | Input tidak valid & kegagalan layanan AI | 422 VALIDATION, 503 + ringkasan tanpa AI saat LLM lambat/kuota habis, `model_error` saat model mati → [Asisten §5](assistant/README.md#5-penanganan-input-tidak-valid-dan-kegagalan-ai) |
-| Integrasi ke kanal UMKM (Telegram/WhatsApp) | Bot Telegram owner: `/status` dan tanya asisten → `backend/src/integrations/telegram.js`, setup di [`DEPLOY.md`](DEPLOY.md#bot-telegram) |
+| Integrasi ke kanal UMKM (Telegram/WhatsApp) | Bot Telegram owner: `/status` dan tanya asisten → `backend/src/integrations/telegram.js`, setup di [`DEPLOY.md`](DEPLOY.md#bot-telegram). Diuji online 11 Desember 2026: `/status` membalas status, rasio, omzet/pengeluaran, faktor utama, dan peringatan yang sama dengan dashboard |
 | Dokumentasi API yang bisa dicoba (Swagger) | `GET /docs` di kedua layanan, online (lihat **Layanan online**) |
 
 ## Menjalankan lokal

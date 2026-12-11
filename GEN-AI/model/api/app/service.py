@@ -10,6 +10,8 @@ import pandas as pd
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 DEFAULT_MODEL_PATH = BASE_DIR / "models" / "model_bundle.joblib"
+DEFAULT_FORECAST_PATH = BASE_DIR / "models" / "forecast_bundle.joblib"
+TREND_TOLERANCE = 0.02     # perubahan rasio di bawah 2 poin dianggap stabil
 
 # Ambang label (sama dengan dataset, disetujui owner 11 Desember 2026)
 RATIO_SEHAT_MAX = 0.70     # rasio <= 0,70        -> SEHAT
@@ -172,3 +174,59 @@ class ModelService:
                 "warnings": warnings,
             })
         return results
+
+class ForecastService:
+    """Regresi rasio pengeluaran/omzet minggu depan (data-science/scripts/model_forecasting_rasio.py)."""
+
+    def __init__(self, model_path: str | Path | None = None):
+        path = Path(model_path or os.getenv("FORECAST_MODEL_PATH") or DEFAULT_FORECAST_PATH)
+        if not path.exists():
+            raise ModelUnavailableError(f"File model forecasting tidak ditemukan: {path}")
+        bundle = joblib.load(path)
+        self.model = bundle["pipeline"]
+        self.features: list[str] = list(bundle["features"])
+        self.model_name: str = bundle.get("model_name", "unknown")
+        self.model_version: str = bundle.get("model_version", "unversioned")
+        self.metrics: dict = bundle.get("metrics", {})
+        self.mae: float = float(self.metrics.get("mae_test", 0.08))
+
+    def forecast(self, item: dict) -> dict:
+        revenue = float(item["revenue_7d_idr"])
+        prev = float(item.get("revenue_prev_7d_idr") or 0)
+        row = {
+            "expense_revenue_ratio": sum(float(item[f]) for f in EXPENSE_FIELDS) / revenue,
+            "cogs_share": float(item["cogs_7d_idr"]) / revenue,
+            "payroll_share": float(item["payroll_7d_idr"]) / revenue,
+            "operating_share": float(item["operating_7d_idr"]) / revenue,
+            "revenue_change_vs_previous_week": (revenue - prev) / prev if prev > 0 else 0.0,
+        }
+        current = row["expense_revenue_ratio"]
+        pred = max(float(self.model.predict(pd.DataFrame([row])[self.features])[0]), 0.0)
+        selisih = pred - current
+        trend = "stabil" if abs(selisih) < TREND_TOLERANCE else ("naik" if selisih > 0 else "turun")
+
+        warnings: list[str] = []
+        if prev <= 0:
+            warnings.append("Omzet 7 hari sebelumnya belum ada; perubahan omzet dianggap 0.")
+        if current > 1.5:
+            warnings.append("Rasio minggu ini jauh di luar rentang data latih; ramalan kurang bisa dipercaya.")
+        rendah, tinggi = max(pred - self.mae, 0.0), pred + self.mae
+        if status_from_ratio(rendah) != status_from_ratio(tinggi):
+            warnings.append("Rentang ramalan melewati ambang status; status minggu depan belum pasti.")
+        if not self.metrics.get("mengalahkan_baseline", False):
+            warnings.append("Model belum konsisten lebih akurat dari rasio minggu ini.")
+
+        return {
+            "predicted_ratio": round(pred, 4),
+            "predicted_status": status_from_ratio(pred),
+            "range_low": round(rendah, 4),
+            "range_high": round(tinggi, 4),
+            "current_ratio": round(current, 4),
+            "current_status": status_from_ratio(current),
+            "trend": trend,
+            "model_name": self.model_name,
+            "model_version": self.model_version,
+            "mae_test": round(self.mae, 4),
+            "beats_baseline": bool(self.metrics.get("mengalahkan_baseline", False)),
+            "warnings": warnings,
+        }

@@ -47,13 +47,18 @@ Semua nilai ini sudah dipakai sebagai asumsi di kode (`frontend/src/lib/constant
 | 7 | Hak akses staf | Staf tidak melihat rasio/status kas. Owner melihat semuanya |
 | 8 | Batas reservasi aktif per akun | Belum didefinisikan |
 | 9 | Reset kata sandi | Tidak ada. Diarahkan ke owner |
+| 10 | Omzet `Rp0` / kafe tutup | Tidak dinilai (status `belum`), bukan Kritis (**dikonfirmasi owner** saat UAT, 11 Desember 2026) |
+| 11 | Data keuangan riil untuk validasi | **Ada** (konfirmasi owner, 11 Desember 2026). Diserahkan lewat penyimpanan tim, tidak masuk repo publik; model dilatih ulang setelah data diterima |
+| 12 | Enam kategori pengeluaran | **Sesuai** kebutuhan pencatatan harian (konfirmasi owner, 11 Desember 2026) |
+| 13 | Ambang sebagai batas bawah status | Model boleh menilai lebih parah, tidak boleh lebih ringan dari ambang 70%/90% (PR #18, 11 Desember 2026) |
 
 ## Yang masih perlu disiapkan
 
 - Logo resmi (frontend memakai hasil penelusuran dari Figma) dan ilustrasi stiker.
 - Teks resmi aturan reservasi dan kebijakan privasi (aplikasi mengumpulkan nama, email, dan nomor WhatsApp).
 - Domain dan variabel lingkungan produksi untuk deploy.
-- Pengujian dengan backend asli, di Safari/iOS dan Firefox, dan UAT bersama owner.
+- Pengujian di Safari/iOS dan Firefox. (Uji dengan backend asli dan UAT owner no. 1–4 sudah selesai, 11 Desember 2026.)
+- Data keuangan riil dari owner untuk melatih ulang model.
 ## Kesepakatan Kontrak Data & API (DS, GEN-AI, Full-Stack)
 
 | Item | Status | Rujukan | Tanggal & Persetujuan |

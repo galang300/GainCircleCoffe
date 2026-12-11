@@ -5,13 +5,19 @@ Baseline naif (rasio minggu ini),-,TEST,8.43,10.75,0.756,0.726,0.719
 Baseline rata-rata 3 minggu,-,TEST,9.14,11.34,0.728,0.718,0.717
 Ridge Regression,Dasar (7),VALIDATION,8.37,10.88,0.821,0.795,0.781
 Ridge Regression,Dasar (7),TEST,8.19,10.5,0.767,0.752,0.744
-Random Forest Regressor,Dasar (7),VALIDATION,8.02,10.29,0.84,0.778,0.75
-Random Forest Regressor,Dasar (7),TEST,8.24,10.51,0.766,0.718,0.713
-Gradient Boosting Regressor,Dasar (7),VALIDATION,8.0,10.34,0.839,0.786,0.765
-Gradient Boosting Regressor,Dasar (7),TEST,8.63,10.9,0.749,0.735,0.732
+Random Forest Regressor,Dasar (7),VALIDATION,8.03,10.31,0.84,0.778,0.75
+Random Forest Regressor,Dasar (7),TEST,8.23,10.52,0.766,0.718,0.713
+Gradient Boosting Regressor,Dasar (7),VALIDATION,8.04,10.34,0.839,0.778,0.754
+Gradient Boosting Regressor,Dasar (7),TEST,8.63,10.94,0.747,0.735,0.732
 Ridge Regression,Dengan FE (12),VALIDATION,8.08,10.46,0.835,0.778,0.76
 Ridge Regression,Dengan FE (12),TEST,8.09,10.26,0.777,0.744,0.742
-Random Forest Regressor,Dengan FE (12),VALIDATION,8.21,10.56,0.832,0.769,0.742
-Random Forest Regressor,Dengan FE (12),TEST,8.21,10.45,0.769,0.735,0.732
-Gradient Boosting Regressor,Dengan FE (12),VALIDATION,8.1,10.37,0.838,0.769,0.745
-Gradient Boosting Regressor,Dengan FE (12),TEST,8.44,10.75,0.756,0.735,0.732
+Random Forest Regressor,Dengan FE (12),VALIDATION,8.21,10.57,0.832,0.769,0.742
+Random Forest Regressor,Dengan FE (12),TEST,8.22,10.49,0.767,0.735,0.733
+Gradient Boosting Regressor,Dengan FE (12),VALIDATION,7.87,10.09,0.847,0.778,0.753
+Gradient Boosting Regressor,Dengan FE (12),TEST,8.45,10.79,0.754,0.744,0.742
+Ridge Regression,Aplikasi (5),VALIDATION,8.25,10.78,0.825,0.778,0.765
+Ridge Regression,Aplikasi (5),TEST,8.09,10.3,0.776,0.744,0.737
+Random Forest Regressor,Aplikasi (5),VALIDATION,8.07,10.36,0.838,0.778,0.745
+Random Forest Regressor,Aplikasi (5),TEST,8.2,10.5,0.767,0.718,0.713
+Gradient Boosting Regressor,Aplikasi (5),VALIDATION,7.99,10.29,0.84,0.769,0.742
+Gradient Boosting Regressor,Aplikasi (5),TEST,8.54,10.9,0.749,0.735,0.732

@@ -57,6 +57,7 @@ export const cashApi = {
   categories: (params) => http.get('/cashflow/categories', { params }),
   shap: (params) => http.get('/cashflow/shap', { params }),
   history: () => http.get('/cashflow/history'),
+  forecast: () => http.get('/cashflow/forecast'),
   notifications: () => http.get('/notifications'),
 }
 

@@ -72,6 +72,7 @@ Server wajib memvalidasi ulang slot lewat, kapasitas meja (tamu ≤ kursi), dan 
 |---|---|
 | `GET /cashflow/summary?period=month|week&category=` [spec] | `{status,ratio,confidence,inflow,outflow,top_category:{name,share},warning:{title,detail,ask}|null,main_factor,period_label,f1,model_error,updated_at,…}` |
 | `GET /cashflow/series`, `/categories`, `/shap`, `/history` [spec] | Seri `[{label,inflow,outflow}]`, `[{category,total}]`, `[{label,value}]`, `[{id,at,status,ratio,confidence,factor}]` |
+| `GET /cashflow/forecast` | `{status:'ok'|'belum'|'error', period_label, current_ratio, current_status, predicted_ratio, predicted_status, range_low, range_high, trend, model_name, model_version, mae_test, beats_baseline, warnings}` (status `belum` bila 7 hari terakhir kosong, `error` bila layanan model gagal) |
 | `GET /notifications` [spec] | `[{id,unread,title,detail,created_at}]` |
 | `POST /assistant/messages` [spec] | `{text}` → `{text,intent,intent_score,sources,created_at}`. 503 `AI_UNAVAILABLE` boleh membawa `meta.fallback` (ringkasan tanpa AI) |
 | `GET /assistant/history` [spec] | `[{role,text,at,…}]` |

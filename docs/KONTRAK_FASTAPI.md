@@ -94,6 +94,18 @@ Data belum cukup → `200` dengan `{"status": "BELUM_ADA_DATA", "reason": "..."}
 
 ---
 
+### `POST /forecast`
+
+Ramalan rasio pengeluaran/omzet 7 hari ke depan (model regresi dari `data-science/scripts/model_forecasting_rasio.py`).
+Dilindungi `X-Internal-Service-Key` seperti `/predict`.
+
+Request: `revenue_7d_idr` (> 0), `cogs_7d_idr`, `payroll_7d_idr`, `operating_7d_idr` (pemetaan kategori sama dengan `/predict`),
+`revenue_prev_7d_idr` opsional (omzet 7 hari sebelumnya; kosong/0 → perubahan omzet dianggap 0).
+
+Response `200`: `predicted_ratio`, `predicted_status`, `range_low`, `range_high` (± MAE uji), `current_ratio`, `current_status`,
+`trend` (`naik | turun | stabil`, ambang 2 poin), `model_name`, `model_version`, `mae_test`, `beats_baseline`, `warnings[]`.
+`422 VALIDATION` untuk input tidak valid, `503 MODEL_UNAVAILABLE` bila file model forecasting tidak ada (`/predict` tetap jalan).
+
 ## Layanan 2: Asisten AI Arus Kas (`GEN-AI/assistant`)
 
 Detail: [`GEN-AI/assistant/README.md`](../GEN-AI/assistant/README.md). Swagger: `GET /docs`.
@@ -164,6 +176,7 @@ Error: `422 VALIDATION`, `401 UNAUTHORIZED`, `503 AI_UNAVAILABLE` (selalu dengan
 | `GET /api/v1/cashflow/summary?period=&category=` | Agregasi periode dari PostgreSQL, guard data kosong, simpan riwayat harian | `POST /predict` (+ `GET /model/info`, cache 5 menit) |
 | `GET /api/v1/cashflow/series`, `/categories` | Agregasi PostgreSQL | - |
 | `GET /api/v1/cashflow/shap` | Normalisasi `factors` | `POST /predict` (cache 30 detik per input) |
+| `GET /api/v1/cashflow/forecast` | 7 hari terakhir + omzet 7 hari sebelumnya, guard data kosong; status ramalan memakai ambang 70/90 | `POST /forecast` |
 | `GET /api/v1/cashflow/history`, `/notifications` | Baca riwayat / buat peringatan | (`/notifications` memakai summary) |
 | `POST /api/v1/assistant/messages` | Bangun `context`, panggil asisten, simpan pasangan pesan ke `assistant_messages` bila sukses | `POST /internal/v1/assistant/answer` |
 | `GET /api/v1/assistant/history` | Riwayat percakapan owner | - |

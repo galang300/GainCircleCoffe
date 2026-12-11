@@ -64,7 +64,7 @@ Uji perubahan status kas ketika salah satu kategori melonjak, lalu cocokkan kate
 | # | Aksi Uji (Tambahkan Pengeluaran di Bulan Berjalan) | Rasio Target | Status Diharapkan | Faktor Penyebab Teratas yang Diharapkan | Hasil Uji (Lulus / Gagal) |
 |---|---|---|---|---|---|
 | 1 | Tambah `Bahan baku` sehingga total `Bahan baku` = Rp6.000.000 (omzet tetap Rp11.000.000, total keluar Rp8.800.000) | `0,80` (80%) | `Waspada` | **Bahan baku** | `[x]` Lulus: 80%, Waspada (keyakinan 97,6%), faktor Bahan baku (SHAP +0,47) |
-| 2 | Reset / uji periode lain dengan lonjakan `Gaji & upah` = Rp5.500.000 (omzet Rp11.000.000, total keluar Rp9.200.000) | `0,84` (84%) | `Waspada` | **Gaji & upah** | `[ ]` Belum diuji (butuh periode lain / data direset) |
+| 2 | Reset / uji periode lain dengan lonjakan `Gaji & upah` = Rp5.500.000 (omzet Rp11.000.000, total keluar Rp9.200.000) | `0,84` (84%) | `Waspada` | **Gaji & upah** | `[x]` Lulus: 83,6%, Waspada (keyakinan 94,3%), faktor Gaji & upah (SHAP +0,48), early warning aktif. Diuji 11 Desember 2026 di database lokal yang bersih (data demo produksi tidak disentuh) |
 | 3 | Tambah pengeluaran hingga total keluar > omzet (mis. keluar Rp12.000.000, omzet Rp11.000.000) | `1,09` (109%) | `Kritis` | Kategori terbesar / pemicu utama + **Early Warning aktif** | `[x]` Lulus: 109%, Kritis (keyakinan 99,7%), faktor Bahan baku (SHAP +0,78), early warning + notifikasi aktif |
 | 4 | Tanya Asisten AI: *"Kenapa status kas bulan ini waspada/kritis?"* | - | Konsisten dengan status & faktor penyebab | Menyebut angka/kategori yang sama dengan dashboard | `[x]` Lulus: jawaban menyebut rasio, nominal, dan kategori yang sama di ketiga tahap |
 
@@ -111,6 +111,12 @@ Temuan saat uji:
 1. Kartu **Aturan Label** di halaman Arus Kas menulis "Disepakati bersama owner". Ini **sudah sesuai**: ambang 70%/90% disetujui owner (lihat §5 no. 1).
 2. Grafik **Net Cashflow** tidak menggambar batang untuk nilai negatif (Desember −1,0 jt hanya tampil sebagai angka). **Diperbaiki** di PR #17.
 
+Uji tambahan 11 Desember 2026:
+- **Rasio 93% saat demo** (omzet Rp30 jt, pengeluaran Rp28 jt): model menilai **Waspada** (keyakinan ±100%), padahal ambang owner menyatakan Kritis. Model memang lemah di rasio 90–100% karena data latih sintetis. **Diperbaiki** di PR #18: ambang owner menjadi batas bawah status, jadi tampil **Kritis** dengan keterangan penilaian model.
+- **Lonjakan Gaji & upah** (§3 no. 2): lulus, lihat tabel §3.
+- **Bot Telegram** (backend Railway, chat ID owner terdaftar): `/status` membalas KRITIS 93%, omzet Rp30,0 jt, pengeluaran Rp28,0 jt, keterangan ambang owner, faktor Bahan baku, dan peringatan, sama dengan dashboard.
+- **Ramalan minggu depan** (model regresi Random Forest, `GET /cashflow/forecast`): dengan data skenario Gaji & upah, rasio 7 hari terakhir 84% diramal menjadi 81% (rentang 73–89%, Waspada). [Screenshot kartu ramalan](reports/uji-arus-kas/kas-4-ramalan.jpg).
+
 Setelah uji, data tahap 1–3, riwayat penilaian kas 11 Desember, dan percakapan uji dengan Asisten AI **dihapus** dari database produksi, sehingga dashboard kembali berstatus `belum`. Reservasi uji `GC-2612-0200` tetap tercatat dengan status `dibatalkan`.
 
 ---
@@ -122,6 +128,6 @@ Catat jawaban owner pada pertemuan demo Minggu 4 untuk dimasukkan ke `docs/KEPUT
 | # | Pertanyaan untuk Owner | Jawaban Owner | Tindak Lanjut |
 |---|---|---|---|
 | 1 | Apakah ambang **Sehat ≤ 70%**, **Waspada 70–90%**, **Kritis > 90%** sudah sesuai dengan kondisi operasional Gain Circle Coffee? | `[x] Setuju` (dicatat 11 Desember 2026) | Tidak ada perubahan konstanta |
-| 2 | Jika kafe tutup atau omzet harian `Rp0`, apakah tetap dicatat libur/tidak dinilai, bukan dianggap Kritis? | `[ya] Ya  [ ] Tidak` | Konfirmasi ke tim Full-Stack |
-| 3 | Apakah tersedia data catatan pengeluaran/omzet riil (tanpa identitas pelanggan) untuk validasi tambahan? | `[ya] Ada  [ ] Belum ada` | Jika belum ada, pertahankan label `provisional / sintetis` |
-| 4 | Apakah 6 kategori pengeluaran (`Bahan baku`, `Gaji & upah`, `Sewa & utilitas`, `Marketing & event`, `Peralatan & perawatan`, `Lainnya`) sudah sesuai kebutuhan pencatatan harian? | `[ sesuai] Sesuai  [ ] Tambah/Ubah: ___` | Sesuaikan jika ada perubahan |
+| 2 | Jika kafe tutup atau omzet harian `Rp0`, apakah tetap dicatat libur/tidak dinilai, bukan dianggap Kritis? | `[x] Ya  [ ] Tidak` (dicatat 11 Desember 2026) | Sudah sesuai: omzet `Rp0` atau data kosong berstatus `belum` / `BELUM_ADA_DATA`, tidak dinilai Kritis |
+| 3 | Apakah tersedia data catatan pengeluaran/omzet riil (tanpa identitas pelanggan) untuk validasi tambahan? | `[x] Ada  [ ] Belum ada` (dicatat 11 Desember 2026) | Data riil (tanpa identitas pelanggan) diserahkan owner ke tim DS lewat penyimpanan tim, **bukan** ke repo publik, lalu model dilatih ulang dan dibandingkan dengan hasil sintetis. Sampai itu selesai, label `sintetis` tetap dipakai |
+| 4 | Apakah 6 kategori pengeluaran (`Bahan baku`, `Gaji & upah`, `Sewa & utilitas`, `Marketing & event`, `Peralatan & perawatan`, `Lainnya`) sudah sesuai kebutuhan pencatatan harian? | `[x] Sesuai  [ ] Tambah/Ubah: ___` (dicatat 11 Desember 2026) | Tidak ada perubahan kategori |

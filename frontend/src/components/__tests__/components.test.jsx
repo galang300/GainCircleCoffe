@@ -8,6 +8,7 @@ import { TextField } from '../ui/Fields'
 import FloorPlan from '../../features/reservation/FloorPlan'
 import Ticket from '../../features/reservation/Ticket'
 import { NetBars, RatioMeter } from '../../features/cashflow/charts'
+import ForecastCard from '../../features/cashflow/ForecastCard'
 
 const Otp = ({ onChange }) => {
   const [v, setV] = useState('')
@@ -126,5 +127,39 @@ describe('NetBars', () => {
   it('tetap aman bila semua periode bernilai nol', () => {
     render(<NetBars data={[{ label: 'Jan', inflow: 0, outflow: 0 }]} />)
     expect(Number(bar('Jan').getAttribute('height'))).toBe(0)
+  })
+})
+
+describe('ForecastCard', () => {
+  const ok = {
+    status: 'ok',
+    period_label: '7 hari terakhir (5 Des–11 Des)',
+    current_ratio: 0.85,
+    current_status: 'waspada',
+    predicted_ratio: 0.93,
+    predicted_status: 'kritis',
+    range_low: 0.85,
+    range_high: 1.01,
+    trend: 'naik',
+    model_name: 'Random Forest Regressor',
+    model_version: 'forecast-rasio-20261211',
+    mae_test: 0.082,
+    warnings: ['Rentang ramalan melewati ambang status; status minggu depan belum pasti.'],
+  }
+
+  it('menampilkan rasio sekarang, ramalan, rentang, dan peringatan', () => {
+    render(<ForecastCard forecast={ok} />)
+    expect(screen.getByTestId('forecast-next')).toHaveTextContent('93%')
+    expect(screen.getByTestId('forecast-next')).toHaveTextContent('Kritis')
+    expect(screen.getByText('85%–101%')).toBeInTheDocument()
+    expect(screen.getByText(/melewati ambang status/)).toBeInTheDocument()
+    expect(screen.getByText(/± 8 poin/)).toBeInTheDocument()
+  })
+
+  it('memberi pesan jelas saat data kurang atau model gagal', () => {
+    const { rerender } = render(<ForecastCard forecast={{ status: 'belum' }} />)
+    expect(screen.getByText(/Belum cukup data 7 hari terakhir/)).toBeInTheDocument()
+    rerender(<ForecastCard forecast={{ status: 'error' }} />)
+    expect(screen.getByText(/Ramalan sedang tidak tersedia/)).toBeInTheDocument()
   })
 })

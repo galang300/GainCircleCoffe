@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 // Data PostgreSQL tiruan untuk periode 1–10 Desember 2026
-const db = { inflow: 0, categories: [], saved: [], messages: [] }
+const db = { inflow: 0, inflowByStart: {}, categories: [], saved: [], messages: [] }
 
 vi.mock('../src/db/pool.js', () => ({
   query: vi.fn(async (sql, params = []) => {
@@ -9,7 +9,7 @@ vi.mock('../src/db/pool.js', () => ({
     if (s.includes('FROM daily_sales WHERE sale_date BETWEEN $1 AND $2 GROUP BY k')) return { rows: [] }
     if (s.includes('FROM expenses WHERE expense_date BETWEEN $1 AND $2') && s.includes('GROUP BY k'))
       return { rows: [] }
-    if (s.includes('SUM(revenue)')) return { rows: [{ total: db.inflow }] }
+    if (s.includes('SUM(revenue)')) return { rows: [{ total: db.inflowByStart[params[0]] ?? db.inflow }] }
     if (s.includes('GROUP BY category')) return { rows: db.categories }
     if (s.startsWith('INSERT INTO cashflow_assessments')) {
       db.saved.push(params)
@@ -25,6 +25,7 @@ vi.mock('../src/db/pool.js', () => ({
 }))
 
 const modelPredict = vi.fn()
+const modelForecast = vi.fn()
 const assistantAnswer = vi.fn()
 vi.mock('../src/utils/aiClient.js', async (orig) => {
   const actual = await orig()
@@ -32,6 +33,7 @@ vi.mock('../src/utils/aiClient.js', async (orig) => {
     AiServiceError: actual.AiServiceError,
     modelApi: {
       predict: (...a) => modelPredict(...a),
+      forecast: (...a) => modelForecast(...a),
       info: async () => ({ status: 200, body: { model_name: 'Logistic Regression', metrics: {} } }),
     },
     assistantApi: { answer: (...a) => assistantAnswer(...a) },
@@ -65,11 +67,13 @@ function withData() {
 
 beforeEach(() => {
   db.inflow = 0
+  db.inflowByStart = {}
   db.categories = []
   db.saved = []
   db.messages = []
   cashflow.clearModelCache()
   modelPredict.mockReset()
+  modelForecast.mockReset()
   assistantAnswer.mockReset()
 })
 
@@ -220,5 +224,54 @@ describe('asisten AI', () => {
       status: 503,
       meta: { fallback: 'Ringkasan' },
     })
+  })
+})
+
+describe('ramalan minggu depan', () => {
+  const FORECAST = {
+    predicted_ratio: 0.93,
+    range_low: 0.85,
+    range_high: 1.01,
+    current_ratio: 0.85,
+    trend: 'naik',
+    model_name: 'Random Forest Regressor',
+    model_version: 'forecast-rasio-20261211',
+    mae_test: 0.082,
+    beats_baseline: true,
+    warnings: [],
+  }
+
+  it('belum tanpa memanggil model bila 7 hari terakhir kosong', async () => {
+    expect(await cashflow.getForecast(TODAY)).toMatchObject({ status: 'belum' })
+    expect(modelForecast).not.toHaveBeenCalled()
+  })
+
+  it('mengirim 7 hari terakhir + omzet 7 hari sebelumnya, status memakai ambang owner', async () => {
+    withData()
+    db.inflowByStart['2026-11-27'] = 8_000_000
+    modelForecast.mockResolvedValue({ status: 200, body: FORECAST })
+    const f = await cashflow.getForecast(TODAY)
+    expect(modelForecast).toHaveBeenCalledWith({
+      revenue_7d_idr: 10_000_000,
+      cogs_7d_idr: 5_000_000,
+      payroll_7d_idr: 2_000_000,
+      operating_7d_idr: 1_500_000,
+      revenue_prev_7d_idr: 8_000_000,
+    })
+    expect(f).toMatchObject({
+      status: 'ok',
+      period_label: '7 hari terakhir (4 Des–10 Des)',
+      current_status: 'waspada',
+      predicted_status: 'kritis',
+      trend: 'naik',
+    })
+  })
+
+  it('status error bila layanan model gagal', async () => {
+    withData()
+    modelForecast.mockRejectedValue(new AiServiceError('model', new Error('timeout')))
+    expect(await cashflow.getForecast(TODAY)).toMatchObject({ status: 'error' })
+    modelForecast.mockResolvedValue({ status: 503, body: { success: false } })
+    expect(await cashflow.getForecast(TODAY)).toMatchObject({ status: 'error' })
   })
 })
