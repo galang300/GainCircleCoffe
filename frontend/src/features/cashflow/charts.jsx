@@ -143,10 +143,17 @@ export function NetBars({ data }) {
     pl = 36,
     pb = 30,
     pt = 22
-  const max = niceMax(Math.max(1, ...data.map((d) => Math.max(d.inflow - d.outflow, 0) / 1e6)))
+  const nets = data.map((d) => (d.inflow - d.outflow) / 1e6)
+  const posMax = Math.max(0, ...nets)
+  const negMax = Math.max(0, ...nets.map((v) => -v))
+  // Sumbu mencakup nilai negatif: atas = maksimum positif, bawah = minimum negatif
+  const top = posMax > 0 ? niceMax(posMax) : negMax > 0 ? 0 : niceMax(1)
+  const bottom = negMax > 0 ? niceMax(negMax) : 0
+  const y = (v) => pt + ((h - pb - pt) * (top - v)) / (top + bottom)
+  const ticks = [...new Set([top, top / 2, 0, -bottom / 2, -bottom])]
   const gw = (w - pl - 8) / data.length
   const bw = Math.min(34, gw * 0.55)
-  const y = (v) => h - pb - ((h - pb - pt) * v) / max
+  const fmt = (v) => v.toFixed(Math.abs(v) < 10 ? 1 : 0)
   return (
     <figure>
       <svg
@@ -155,31 +162,40 @@ export function NetBars({ data }) {
         aria-label="Grafik batang net cashflow per periode, dalam juta rupiah"
         className="h-auto w-full"
       >
-        <Grid w={w} h={h} pl={pl} pb={pb} pt={pt} max={max} />
+        {ticks.map((v) => (
+          <g key={v}>
+            <line x1={pl} x2={w - 8} y1={y(v)} y2={y(v)} stroke="#D5CAB4" strokeDasharray="4 4" />
+            <text x={pl - 8} y={y(v) + 4} textAnchor="end" fontSize="11" fill="#6E655C" style={F}>
+              {v}
+            </text>
+          </g>
+        ))}
         {data.map((d, i) => {
-          const v = (d.inflow - d.outflow) / 1e6
+          const v = nets[i]
           const cx = pl + gw * i + gw / 2
           const cur = i === data.length - 1
+          const neg = v < 0
           return (
             <g key={d.label}>
               <rect
+                data-testid={`net-bar-${d.label}`}
                 x={cx - bw / 2}
                 y={y(Math.max(v, 0))}
                 width={bw}
-                height={Math.max(h - pb - y(Math.max(v, 0)), 0)}
-                fill={cur ? '#FDD923' : '#75F237'}
+                height={Math.abs(y(v) - y(0))}
+                fill={neg ? '#FC2685' : cur ? '#FDD923' : '#75F237'}
                 stroke="#171210"
                 strokeWidth={cur ? 3 : 0}
               />
               <text
                 x={cx}
-                y={y(Math.max(v, 0)) - 6}
+                y={neg ? y(v) + 15 : y(v) - 6}
                 textAnchor="middle"
                 fontSize="12"
                 fontWeight="800"
                 style={F}
               >
-                {v.toFixed(v < 10 ? 1 : 0)}
+                {fmt(v)}
               </text>
               <text x={cx} y={h - 9} textAnchor="middle" fontSize="11" fontWeight="700" style={F}>
                 {d.label}
@@ -188,12 +204,12 @@ export function NetBars({ data }) {
             </g>
           )
         })}
-        <line x1={pl} x2={w - 8} y1={h - pb} y2={h - pb} stroke="#171210" strokeWidth="2" />
+        <line x1={pl} x2={w - 8} y1={y(0)} y2={y(0)} stroke="#171210" strokeWidth="2" />
       </svg>
       <SrTable
         caption="Net cashflow (juta rupiah)"
         head={['Periode', 'Net']}
-        rows={data.map((d) => [d.label, ((d.inflow - d.outflow) / 1e6).toFixed(1)])}
+        rows={data.map((d, i) => [d.label, nets[i].toFixed(1)])}
       />
     </figure>
   )
