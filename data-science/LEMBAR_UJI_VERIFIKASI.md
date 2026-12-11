@@ -49,11 +49,11 @@ Gunakan contoh transaksi uji berikut untuk tanggal pada bulan berjalan (mis. **2
 
 ### C. Checklist Verifikasi di Dashboard Owner
 
-- [ ] Total omzet pada kartu ringkasan Arus Kas cocok dengan hitungan manual.
-- [ ] Total pengeluaran pada kartu ringkasan Arus Kas cocok dengan hitungan manual.
-- [ ] Rincian per kategori pada grafik/tabel pengeluaran cocok per kategorinya.
-- [ ] Rasio dan status (`Sehat`) sesuai dengan perhitungan manual.
-- [ ] Saat periode tanpa pemasukan/pengeluaran (mis. awal bulan kosong), status tampil `belum` (bukan `Kritis` dan tidak *crash*).
+- [x] Total omzet pada kartu ringkasan Arus Kas cocok dengan hitungan manual.
+- [x] Total pengeluaran pada kartu ringkasan Arus Kas cocok dengan hitungan manual.
+- [x] Rincian per kategori pada grafik/tabel pengeluaran cocok per kategorinya.
+- [x] Rasio dan status (`Sehat`) sesuai dengan perhitungan manual.
+- [x] Saat periode tanpa pemasukan/pengeluaran (mis. awal bulan kosong), status tampil `belum` (bukan `Kritis` dan tidak *crash*).
 
 ---
 
@@ -63,10 +63,10 @@ Uji perubahan status kas ketika salah satu kategori melonjak, lalu cocokkan kate
 
 | # | Aksi Uji (Tambahkan Pengeluaran di Bulan Berjalan) | Rasio Target | Status Diharapkan | Faktor Penyebab Teratas yang Diharapkan | Hasil Uji (Lulus / Gagal) |
 |---|---|---|---|---|---|
-| 1 | Tambah `Bahan baku` sehingga total `Bahan baku` = Rp6.000.000 (omzet tetap Rp11.000.000, total keluar Rp8.800.000) | `0,80` (80%) | `Waspada` | **Bahan baku** | `[ ]` |
-| 2 | Reset / uji periode lain dengan lonjakan `Gaji & upah` = Rp5.500.000 (omzet Rp11.000.000, total keluar Rp9.200.000) | `0,84` (84%) | `Waspada` | **Gaji & upah** | `[ ]` |
-| 3 | Tambah pengeluaran hingga total keluar > omzet (mis. keluar Rp12.000.000, omzet Rp11.000.000) | `1,09` (109%) | `Kritis` | Kategori terbesar / pemicu utama + **Early Warning aktif** | `[ ]` |
-| 4 | Tanya Asisten AI: *"Kenapa status kas bulan ini waspada/kritis?"* | - | Konsisten dengan status & faktor penyebab | Menyebut angka/kategori yang sama dengan dashboard | `[ ]` |
+| 1 | Tambah `Bahan baku` sehingga total `Bahan baku` = Rp6.000.000 (omzet tetap Rp11.000.000, total keluar Rp8.800.000) | `0,80` (80%) | `Waspada` | **Bahan baku** | `[x]` Lulus: 80%, Waspada (keyakinan 97,6%), faktor Bahan baku (SHAP +0,47) |
+| 2 | Reset / uji periode lain dengan lonjakan `Gaji & upah` = Rp5.500.000 (omzet Rp11.000.000, total keluar Rp9.200.000) | `0,84` (84%) | `Waspada` | **Gaji & upah** | `[ ]` Belum diuji (butuh periode lain / data direset) |
+| 3 | Tambah pengeluaran hingga total keluar > omzet (mis. keluar Rp12.000.000, omzet Rp11.000.000) | `1,09` (109%) | `Kritis` | Kategori terbesar / pemicu utama + **Early Warning aktif** | `[x]` Lulus: 109%, Kritis (keyakinan 99,7%), faktor Bahan baku (SHAP +0,78), early warning + notifikasi aktif |
+| 4 | Tanya Asisten AI: *"Kenapa status kas bulan ini waspada/kritis?"* | - | Konsisten dengan status & faktor penyebab | Menyebut angka/kategori yang sama dengan dashboard | `[x]` Lulus: jawaban menyebut rasio, nominal, dan kategori yang sama di ketiga tahap |
 
 ---
 
@@ -84,6 +84,34 @@ Gunakan file uji yang disediakan di paket `data-science/tests/`:
 3. **Uji XLSX Nyata (`contoh_impor_sales_valid.xlsx`):**
    - Buat file `.xlsx` dengan menjalankan `python data-science/tests/buat_contoh_xlsx.py` (membutuhkan `openpyxl`) atau buat di Excel/Google Sheets dengan header `tanggal` dan `total_omzet`.
    - Upload file `.xlsx` melalui UI → pastikan *preview* dan *commit* berjalan sukses tanpa error baca file (`FILE_INVALID`).
+
+---
+
+## Hasil Uji 11 Desember 2026 (aplikasi online)
+
+Diuji terhadap aplikasi produksi (frontend Vercel, backend Railway, database Neon, layanan GEN-AI Hugging Face) dengan akun owner. Database bulan berjalan kosong sebelum uji, jadi angka dapat dibandingkan langsung dengan hitungan manual.
+
+| Tahap | Input | Omzet | Pengeluaran | Rasio | Status model (keyakinan) | Faktor utama (SHAP) | Peringatan dini | Hasil |
+|---|---|---|---|---|---|---|---|---|
+| 0 | Belum ada data | 0 | 0 | - | `belum` (model tidak dipanggil) | - | Tidak ada | Lulus |
+| 1 | Skenario §2A | Rp11.000.000 | Rp5.200.000 | 47,27% | Sehat (99,9%) | Operasional (−0,80, menahan ke Sehat) | Tidak ada | Lulus |
+| 2 | + Bahan baku Rp3.600.000 | Rp11.000.000 | Rp8.800.000 | 80,00% | Waspada (97,6%) | Bahan baku (+0,47) | Aktif | Lulus |
+| 3 | + Lainnya Rp3.200.000 | Rp11.000.000 | Rp12.000.000 | 109,09% | Kritis (99,7%) | Bahan baku (+0,78) | Aktif | Lulus |
+
+- Rincian per kategori di `/cashflow/categories` dan grafik donat sama persis dengan input di setiap tahap.
+- Asisten AI (intent `tanya_status_kas`) menyebut rasio, nominal, dan kategori yang sama dengan dashboard di ketiga tahap; pada tahap 3 juga memberi saran penghematan.
+- Riwayat analisis tersimpan di tabel `cashflow_assessments` (satu baris per hari, ditimpa saat dihitung ulang).
+- Uji unggah file (§4), **pratinjau saja**, tidak disimpan agar skenario di atas tidak berubah:
+  - `contoh_impor_sales_valid.csv` dan `.xlsx`: 4 baris valid, 2 ditandai *overwrite* (10 dan 11 Desember sudah ada).
+  - `contoh_impor_sales_error.csv`: 1 valid, 4 ditolak dengan alasan jelas (format tanggal, tanggal masa depan, tanggal ganda, nilai 0).
+
+Screenshot dashboard: [tahap 1 Sehat](reports/uji-arus-kas/kas-1-sehat.jpg), [tahap 2 Waspada](reports/uji-arus-kas/kas-2-waspada.jpg), [tahap 3 Kritis](reports/uji-arus-kas/kas-3-kritis.jpg).
+
+Temuan saat uji:
+1. Kartu **Aturan Label** di halaman Arus Kas menulis "Disepakati bersama owner", padahal ambang 70%/90% masih provisional (lihat §5).
+2. Grafik **Net Cashflow** tidak menggambar batang untuk nilai negatif (Desember −1,0 jt hanya tampil sebagai angka).
+
+Data uji tahap 1–3 masih tersimpan di database produksi (tanggal 10–11 Desember 2026, catatan pengeluaran berisi "Uji ...").
 
 ---
 
