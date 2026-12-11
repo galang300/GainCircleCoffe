@@ -57,6 +57,21 @@ Tidak ada model yang mengalahkan baseline tanpa ML, karena perubahan rasio dari 
 | 5 | Imputasi & scaling | `SimpleImputer(median)` + `StandardScaler` di dalam `Pipeline`, sehingga di-fit ulang di setiap fold CV hanya dari data latih. |
 | 6 | Cross-validation | `GroupKFold(4)` per `scenario_id`: fold validasi selalu berisi kafe yang tidak dilihat saat latih, sama seperti split test. |
 
+### Pengaruh Feature Engineering (`*_share`)
+
+Eksperimen ablasi (`data-science/scripts/evaluasi_feature_engineering.py`) membandingkan performa model dengan **4 fitur nominal mentah** (`revenue_7d_idr`, `cogs_7d_idr`, `payroll_7d_idr`, `operating_7d_idr`) melawan **7 fitur setelah penambahan proporsi kategori terhadap omzet** (`cogs_share`, `payroll_share`, `operating_share`) pada split kafe dan `GroupKFold(4)` yang sama:
+
+| Set Fitur | Model | CV F1 (mean ± std) | Val F1 macro | Test F1 macro | Test Accuracy |
+|---|---|---:|---:|---:|---:|
+| Tanpa FE (4 fitur nominal) | Logistic Regression | 0,9295 ± 0,0211 | 0,9282 | 0,9205 | 0,9225 |
+| Tanpa FE (4 fitur nominal) | Random Forest | 0,8296 ± 0,0486 | 0,8359 | 0,8480 | 0,8527 |
+| Tanpa FE (4 fitur nominal) | XGBoost | 0,8456 ± 0,0396 | 0,8599 | 0,8715 | 0,8760 |
+| **Dengan FE (7 fitur: + `*_share`)** | **Logistic Regression** | **0,9653 ± 0,0165** | **0,9654** | **0,9446** | **0,9457** |
+| Dengan FE (7 fitur: + `*_share`) | Random Forest | 0,9064 ± 0,0229 | 0,8631 | 0,8801 | 0,8837 |
+| Dengan FE (7 fitur: + `*_share`) | XGBoost | 0,9610 ± 0,0190 | 0,9129 | 0,9374 | 0,9380 |
+
+**Pengaruh feature engineering:** Penambahan fitur proporsi (`cogs_share`, `payroll_share`, `operating_share`) meningkatkan kinerja seluruh model pada *validation* dan *unseen test* (**+0,0241** Test F1 pada Logistic Regression, **+0,0321** pada Random Forest, dan **+0,0659** pada XGBoost) serta menurunkan standar deviasi CV, karena fitur rasio menormalkan perbedaan skala omzet antarkafe.
+
 ---
 
 ## 4. Keseimbangan Kelas
