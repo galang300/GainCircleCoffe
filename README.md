@@ -20,12 +20,13 @@ Owner memantau kesehatan arus kas (Sehat / Waspada / Kritis) dan bertanya ke asi
 
 | Bagian | Alamat |
 |---|---|
-| Aplikasi web (frontend) | _isi setelah deploy Vercel_ |
-| Backend API | _isi setelah deploy Render_ (`/api/v1/health`) |
+| Aplikasi web (frontend, Vercel) | https://gain-circle-coffe.vercel.app |
+| Backend API (Railway, Singapura) | https://gaincircle-backend-production.up.railway.app/api/v1/health |
 | Model status kas | https://samudragalang300306-gaincircle-model-api.hf.space/docs |
 | Asisten AI | https://samudragalang300306-gaincircle-assistant.hf.space/docs |
 
-Langkah deploy (Neon + Render + Vercel): [`docs/CATATAN_FULLSTACK.md` §5](docs/CATATAN_FULLSTACK.md#5-deploy-free-tier-dan-docker).
+Database: Neon PostgreSQL (free, Singapura). Backend memakai Railway Hobby ($5/bulan) karena Render Free meminta kartu kredit; `backend/Dockerfile` yang sama juga siap untuk Render (`render.yaml`).
+Langkah deploy: [`docs/CATATAN_FULLSTACK.md` §5](docs/CATATAN_FULLSTACK.md#5-deploy-free-tier-dan-docker).
 
 ## Mulai cepat dengan Docker (database + backend)
 
@@ -96,7 +97,7 @@ Status `⏳` berarti butuh tindakan di luar repo (akun hosting, link desain). Si
 | Antarmuka responsif dengan keputusan desain | [`frontend/docs/CATATAN_DESAIN.md`](frontend/docs/CATATAN_DESAIN.md), [`frontend/docs/screenshots/`](frontend/docs/screenshots/) |
 | Git dan GitHub | Repo ini, alur PR di [`CONTRIBUTING.md`](CONTRIBUTING.md), CI frontend dan backend di `.github/workflows/` |
 | Kontrak API disepakati | [`docs/KONTRAK_API.md`](docs/KONTRAK_API.md), [`docs/KONTRAK_FASTAPI.md`](docs/KONTRAK_FASTAPI.md), [`docs/KEPUTUSAN.md`](docs/KEPUTUSAN.md) |
-| Deploy ke free tier | ⏳ Konfigurasi siap (`backend/Dockerfile`, `render.yaml`, `frontend/vercel.json`); isi link di bagian **Aplikasi online** setelah deploy |
+| Deploy ke free tier | ✅ Frontend di Vercel (free), database di Neon (free), GEN-AI di Hugging Face (free); backend di Railway Hobby. Link di bagian **Aplikasi online** |
 
 ### GEN-AI
 
