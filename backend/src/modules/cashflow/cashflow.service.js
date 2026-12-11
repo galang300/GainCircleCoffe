@@ -334,6 +334,52 @@ export async function getShap(params) {
   return (await evaluate(params)).shap
 }
 
+// ---------- Ramalan rasio minggu depan ----------
+
+/**
+ * Ramalan rasio pengeluaran/omzet 7 hari ke depan (model regresi, POST /forecast layanan model).
+ * Input: 7 hari terakhir (termasuk hari ini) dan omzet 7 hari sebelumnya untuk perubahan omzet.
+ * Status ramalan selalu memakai ambang 70%/90% owner.
+ */
+export async function getForecast(today = todayWIB()) {
+  const start = addDays(today, -6)
+  const [inflow, categories, prevInflow] = await Promise.all([
+    sumInflow(start, today),
+    outflowByCategory(start, today),
+    sumInflow(addDays(today, -13), addDays(today, -7)),
+  ])
+  const totalOut = categories.reduce((s, c) => s + c.total, 0)
+  const base = { period_label: `7 hari terakhir (${dayMonth(start)}–${dayMonth(today)})` }
+  if (inflow <= 0 || totalOut <= 0) return { ...base, status: 'belum' }
+
+  let res = null
+  try {
+    res = await modelApi.forecast({ ...buildModelInput(inflow, categories, 7), revenue_prev_7d_idr: prevInflow })
+  } catch (err) {
+    if (!(err instanceof AiServiceError)) throw err
+    console.warn('[cashflow] layanan forecasting gagal:', err.cause?.message || err.message)
+  }
+  const f = res?.status === 200 ? res.body : null
+  if (!f || typeof f.predicted_ratio !== 'number') return { ...base, status: 'error' }
+
+  return {
+    ...base,
+    status: 'ok',
+    current_ratio: f.current_ratio,
+    current_status: cashStatus(f.current_ratio),
+    predicted_ratio: f.predicted_ratio,
+    predicted_status: cashStatus(f.predicted_ratio),
+    range_low: f.range_low,
+    range_high: f.range_high,
+    trend: f.trend,
+    model_name: f.model_name,
+    model_version: f.model_version,
+    mae_test: f.mae_test,
+    beats_baseline: f.beats_baseline,
+    warnings: f.warnings || [],
+  }
+}
+
 export async function getHistory(limit = 12) {
   const res = await query(
     `SELECT id, assessed_on, status, ratio, confidence, factor, updated_at

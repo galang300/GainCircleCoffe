@@ -673,6 +673,14 @@ const routes = [
   ],
   [
     'GET',
+    '/cashflow/forecast',
+    (c) => {
+      ownerOnly(c)
+      return ok(cash.forecast(db))
+    },
+  ],
+  [
+    'GET',
     '/cashflow/history',
     (c) => {
       ownerOnly(c)

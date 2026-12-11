@@ -139,7 +139,8 @@ Ketujuh kesalahan memiliki rasio yang hanya berjarak 0,003–0,032 dari ambang 0
 - Label adalah rumus dari komponen biaya, sehingga model pada dasarnya **mempelajari kembali aturan 70/90**. Nilai tambahnya ada pada penjelasan kategori penyebab dan konsistensi status, bukan peramalan.
 - Data sintetis dengan variasi kategori terbatas (proporsi gaji hampir konstan 12–17%). Perlu divalidasi ulang dengan data agregat owner.
 - Kesalahan cenderung ke status yang lebih ringan saat rasio tepat di dekat ambang. API memberi peringatan jika rasio berjarak ≤ 3 poin dari ambang.
-- Prediksi status **minggu depan** belum layak dengan data ini (lihat bagian 2).
+- Prediksi status **minggu depan** belum layak dengan data ini (lihat bagian 2). Sebagai gantinya, rasio minggu depan diramal dengan model regresi terpisah (`POST /forecast`, lihat bagian 7).
+- **Temuan uji demo (11 Desember 2026):** pada rasio 93% (omzet Rp30 jt, pengeluaran Rp28 jt) model menilai **WASPADA** dengan keyakinan hampir 100%, padahal aturan menyatakan KRITIS. Dicek dengan tiga komposisi kategori (lonjakan ke gaji, bahan baku, atau operasional), hasilnya sama. Data latih sintetis jarang berisi rasio 90–100% dengan omzet sebesar ini, sehingga batas keputusan model bergeser ke atas. API sudah memberi `rule_status` dan peringatan selisih; sejak PR #18 backend memakai **ambang owner sebagai batas bawah**: model boleh menilai lebih parah, tidak boleh lebih ringan. Saat ambang yang menentukan, aplikasi menulis "Status mengikuti ambang yang disetujui owner; model menilai Waspada" dan keyakinan model tidak ditampilkan sebagai keyakinan status. Model dilatih ulang setelah data riil owner tersedia.
 
 ---
 
@@ -182,6 +183,7 @@ pytest                                      # jalankan pengujian
 | GET | `/model/info` | Nama & versi model, fitur, ambang, metrik test, versi library |
 | POST | `/predict` | Klasifikasi satu periode |
 | POST | `/predict/batch` | Klasifikasi banyak periode (maks. 1000) |
+| POST | `/forecast` | Ramalan rasio pengeluaran/omzet minggu depan (Random Forest Regressor, `models/forecast_bundle.joblib`; detail di `data-science/reports/forecasting_rasio.md`) |
 | GET | `/docs` | Swagger UI (OpenAPI) |
 
 ### Request `POST /predict`

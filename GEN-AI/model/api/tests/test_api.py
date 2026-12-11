@@ -97,3 +97,43 @@ def test_model_tidak_ada(tmp_path, monkeypatch):
     assert c.get("/health").json()["model_loaded"] is False
     r = c.post("/predict", json=NORMAL)
     assert r.status_code == 503 and r.json()["error"]["code"] == "MODEL_UNAVAILABLE"
+
+# ---------- forecasting rasio minggu depan ----------
+def test_forecast_sehat_stabil(client):
+    body = client.post("/forecast", json={**NORMAL, "revenue_prev_7d_idr": 10_500_000}).json()
+    assert body["current_status"] == "SEHAT" and body["predicted_status"] == "SEHAT"
+    assert body["range_low"] <= body["predicted_ratio"] <= body["range_high"]
+    assert body["model_name"] == "Random Forest Regressor" and body["beats_baseline"] is True
+    assert body["warnings"] == []
+
+
+def test_forecast_rasio_tinggi_tetap_tinggi(client):
+    data = {"revenue_7d_idr": 8_000_000, "cogs_7d_idr": 3_500_000, "payroll_7d_idr": 3_000_000,
+            "operating_7d_idr": 2_500_000, "revenue_prev_7d_idr": 9_000_000}
+    body = client.post("/forecast", json=data).json()
+    assert body["current_status"] == "KRITIS"
+    assert body["predicted_ratio"] > 0.9
+
+
+def test_forecast_tanpa_omzet_sebelumnya_diberi_peringatan(client):
+    body = client.post("/forecast", json=NORMAL).json()
+    assert any("sebelumnya belum ada" in w for w in body["warnings"])
+
+
+@pytest.mark.parametrize("data", [
+    {**NORMAL, "revenue_7d_idr": 0},
+    {k: v for k, v in NORMAL.items() if k != "cogs_7d_idr"},
+    {**NORMAL, "revenue_prev_7d_idr": -1},
+])
+def test_forecast_input_tidak_valid(client, data):
+    r = client.post("/forecast", json=data)
+    assert r.status_code == 422 and r.json()["error"]["code"] == "VALIDATION"
+
+
+def test_forecast_model_tidak_ada(monkeypatch):
+    monkeypatch.setenv("FORECAST_MODEL_PATH", "/tidak/ada.joblib")
+    c = TestClient(create_app())
+    assert c.get("/health").json()["forecast_loaded"] is False
+    r = c.post("/forecast", json=NORMAL)
+    assert r.status_code == 503 and r.json()["error"]["code"] == "MODEL_UNAVAILABLE"
+    assert c.post("/predict", json=NORMAL).status_code == 200  # klasifikasi tetap jalan

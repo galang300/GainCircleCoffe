@@ -40,6 +40,7 @@ async function call(service, url, { method = 'GET', body } = {}) {
 export const modelApi = {
   predict: (input) => call('model', `${env.ai.modelUrl}/predict`, { method: 'POST', body: input }),
   info: () => call('model', `${env.ai.modelUrl}/model/info`),
+  forecast: (input) => call('model', `${env.ai.modelUrl}/forecast`, { method: 'POST', body: input }),
 }
 
 /** Layanan Asisten AI Arus Kas (GEN-AI/assistant). */

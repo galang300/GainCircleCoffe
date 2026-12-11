@@ -15,8 +15,9 @@ from fastapi import Depends, FastAPI, Header, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from app.schemas import BatchResponse, ModelInfo, NoDataResponse, PredictRequest, PredictResponse
-from app.service import (RATIO_SEHAT_MAX, RATIO_WASPADA_MAX, ModelService,
+from app.schemas import (BatchResponse, ForecastRequest, ForecastResponse, ModelInfo, NoDataResponse,
+                         PredictRequest, PredictResponse)
+from app.service import (RATIO_SEHAT_MAX, RATIO_WASPADA_MAX, ForecastService, ModelService,
                          ModelUnavailableError)
 
 APP_VERSION = "1.0.0"
@@ -57,7 +58,7 @@ def _cek_data(req: PredictRequest) -> str | None:
     return None
 
 
-def create_app(service: ModelService | None = None) -> FastAPI:
+def create_app(service: ModelService | None = None, forecast_service: ForecastService | None = None) -> FastAPI:
     app = FastAPI(
         title="Gain Circle Coffee - Klasifikasi Status Kas",
         version=APP_VERSION,
@@ -65,7 +66,8 @@ def create_app(service: ModelService | None = None) -> FastAPI:
             "Mengklasifikasikan status kas periode 7 hari menjadi **SEHAT / WASPADA / KRITIS** dari omzet dan "
             "pengeluaran per kategori, beserta kategori penyebabnya.\n\n"
             "Label memakai ambang rasio pengeluaran/omzet (≤70% Sehat, 70–90% Waspada, "
-            ">90% Kritis) yang sudah disetujui owner. Model dilatih dengan data sintetis."
+            ">90% Kritis) yang sudah disetujui owner. Model dilatih dengan data sintetis.\n\n"
+            "`POST /forecast` meramal rasio pengeluaran/omzet **minggu depan** (regresi) dari 7 hari terakhir."
         ),
     )
     try:
@@ -73,6 +75,11 @@ def create_app(service: ModelService | None = None) -> FastAPI:
     except ModelUnavailableError as exc:
         logger.error("Model gagal dimuat: %s", exc)
         app.state.service = None
+    try:
+        app.state.forecast = forecast_service or ForecastService()
+    except ModelUnavailableError as exc:
+        logger.error("Model forecasting gagal dimuat: %s", exc)
+        app.state.forecast = None
 
     def get_service() -> ModelService:
         if app.state.service is None:
@@ -106,13 +113,15 @@ def create_app(service: ModelService | None = None) -> FastAPI:
     @app.get("/", tags=["info"])
     def index() -> dict:
         return {"service": "Klasifikasi status kas Gain Circle Coffee", "version": APP_VERSION,
-                "docs": "/docs", "endpoints": ["GET /health", "GET /model/info", "POST /predict", "POST /predict/batch"]}
+                "docs": "/docs", "endpoints": ["GET /health", "GET /model/info", "POST /predict", "POST /predict/batch",
+                                               "POST /forecast"]}
 
     @app.get("/health", tags=["info"])
     def health() -> dict:
         svc = app.state.service
         return {"status": "ok" if svc else "degraded", "model_loaded": svc is not None,
-                "model": svc.model_name if svc else None, "model_version": svc.model_version if svc else None}
+                "model": svc.model_name if svc else None, "model_version": svc.model_version if svc else None,
+                "forecast_loaded": app.state.forecast is not None}
 
     @app.get("/model/info", response_model=ModelInfo, tags=["info"])
     def model_info(svc: ModelService = Depends(get_service)) -> dict:
@@ -132,6 +141,13 @@ def create_app(service: ModelService | None = None) -> FastAPI:
             return _error(422, "VALIDATION", f"Jumlah data harus 1–{MAX_BATCH}.")
         hasil = [_satu(r, svc) for r in reqs]
         return {"count": len(hasil), "predictions": hasil}
+
+    @app.post("/forecast", response_model=ForecastResponse, tags=["prediksi"],
+              dependencies=[Depends(_verify_internal_key)])
+    def forecast(req: ForecastRequest) -> dict:
+        if app.state.forecast is None:
+            raise ModelUnavailableError("Model forecasting belum termuat")
+        return app.state.forecast.forecast(req.model_dump())
 
     return app
 

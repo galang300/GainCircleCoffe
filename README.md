@@ -97,7 +97,7 @@ Semua butir sudah punya bukti di repo atau di aplikasi online.
 | Feature engineering + pengaruhnya pada kinerja | `evaluasi_feature_engineering.py` (klasifikasi), tabel "Pengaruh feature engineering" di laporan forecasting |
 | Uji pada data yang tidak dipakai training | Split per kafe; metrik F1 (klasifikasi), MAE/RMSE/R² (regresi) pada TEST |
 | Perbandingan model + keterbatasan | 5 model klasifikasi (GEN-AI) dan 3 regresor + 2 baseline (forecasting), masing-masing dengan keterbatasan |
-| Hasil prediksi di aplikasi web | Status kas, keyakinan, dan SHAP di halaman Arus Kas. Forecasting rasio belum dipasang ke backend |
+| Hasil prediksi di aplikasi web | Status kas, keyakinan, dan SHAP (klasifikasi), serta kartu **Ramalan minggu depan** (regresi, `GET /api/v1/cashflow/forecast`) di halaman Arus Kas |
 
 ### Full-stack
 

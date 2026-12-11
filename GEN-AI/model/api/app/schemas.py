@@ -96,3 +96,37 @@ class ModelInfo(BaseModel):
     thresholds: dict[str, float]
     metrics: dict
     versions: dict
+
+class ForecastRequest(BaseModel):
+    model_config = ConfigDict(
+        extra="ignore",
+        json_schema_extra={"examples": [{
+            "revenue_7d_idr": 11000000,
+            "cogs_7d_idr": 4400000,
+            "payroll_7d_idr": 2000000,
+            "operating_7d_idr": 1800000,
+            "revenue_prev_7d_idr": 10500000,
+        }]},
+    )
+
+    revenue_7d_idr: Angka = Field(..., gt=0, description="Omzet 7 hari terakhir (Rp)")
+    cogs_7d_idr: Angka = Field(..., ge=0, description="Bahan baku 7 hari terakhir (Rp)")
+    payroll_7d_idr: Angka = Field(..., ge=0, description="Gaji & upah 7 hari terakhir (Rp)")
+    operating_7d_idr: Angka = Field(..., ge=0, description="Operasional 7 hari terakhir (Rp)")
+    revenue_prev_7d_idr: Angka | None = Field(
+        None, ge=0, description="Omzet 7 hari sebelumnya (Rp). Kosong/0 -> perubahan omzet dianggap 0")
+
+
+class ForecastResponse(BaseModel):
+    predicted_ratio: float = Field(description="Ramalan rasio pengeluaran/omzet minggu depan")
+    predicted_status: Status = Field(description="Status dari ramalan rasio memakai ambang 70/90")
+    range_low: float = Field(description="Ramalan dikurangi MAE uji")
+    range_high: float = Field(description="Ramalan ditambah MAE uji")
+    current_ratio: float
+    current_status: Status
+    trend: Literal["naik", "turun", "stabil"]
+    model_name: str
+    model_version: str
+    mae_test: float
+    beats_baseline: bool
+    warnings: list[str]

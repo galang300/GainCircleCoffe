@@ -35,6 +35,12 @@ router.get(
 )
 
 router.get(
+  '/cashflow/forecast',
+  ...ownerOnly,
+  asyncHandler(async (_req, res) => ok(res, await cashflowService.getForecast())),
+)
+
+router.get(
   '/cashflow/history',
   ...ownerOnly,
   asyncHandler(async (_req, res) => ok(res, await cashflowService.getHistory())),

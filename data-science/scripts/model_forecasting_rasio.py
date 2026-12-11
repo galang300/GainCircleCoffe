@@ -10,8 +10,16 @@ Jalankan dari root repo:
 Keluaran:
     data-science/reports/forecasting_rasio.md        laporan (tabel perbandingan, FE, keterbatasan)
     data-science/reports/forecasting_rasio_hasil.csv metrik semua model
+    GEN-AI/model/api/models/forecast_bundle.joblib   model set "Aplikasi (5)" yang dipakai POST /forecast
+
+Jalankan dengan venv layanan model (scikit-learn harus sama dengan server):
+    GEN-AI/model/api/.venv/bin/python data-science/scripts/model_forecasting_rasio.py
 """
+from datetime import date
 from pathlib import Path
+
+import joblib
+import sklearn
 
 import numpy as np
 import pandas as pd
@@ -25,6 +33,7 @@ from sklearn.preprocessing import StandardScaler
 ROOT = Path(__file__).resolve().parents[2]
 DATA_PATH = ROOT / "GEN-AI" / "model" / "data" / "data_model_sintetis.csv"
 OUT_DIR = ROOT / "data-science" / "reports"
+BUNDLE_PATH = ROOT / "GEN-AI" / "model" / "api" / "models" / "forecast_bundle.joblib"
 RANDOM_STATE = 42
 BATAS_WASPADA, BATAS_KRITIS = 0.70, 0.90  # ambang disetujui owner (11 Desember 2026)
 ORDER = ["SEHAT", "WASPADA", "KRITIS"]
@@ -64,6 +73,11 @@ FITUR_DASAR = [
     "revenue_change_vs_previous_week", "payroll_due_within_7d", "estimated_inventory_waste_pct",
 ]
 FITUR_FE = FITUR_DASAR + ["ratio_lag1", "ratio_lag2", "ratio_roll3", "ratio_delta1", "revenue_roll3_change"]
+# Hanya fitur yang bisa dihitung aplikasi dari catatan omzet dan pengeluaran harian
+# (aplikasi tidak mencatat jadwal gajian maupun perkiraan bahan terbuang)
+FITUR_APLIKASI = ["expense_revenue_ratio", "cogs_share", "payroll_share", "operating_share",
+                  "revenue_change_vs_previous_week"]
+SET_FITUR = [("Dasar (7)", FITUR_DASAR), ("Dengan FE (12)", FITUR_FE), ("Aplikasi (5)", FITUR_APLIKASI)]
 
 train = data[data["split_group"] == "TRAIN"]
 val = data[data["split_group"] == "VALIDATION"]
@@ -107,7 +121,7 @@ kandidat = {
 
 param_terbaik = {}
 cv_skor = {}
-for set_nama, fitur in [("Dasar (7)", FITUR_DASAR), ("Dengan FE (12)", FITUR_FE)]:
+for set_nama, fitur in SET_FITUR:
     for nama, (est, grid) in kandidat.items():
         # Tuning hanya pada TRAIN dengan GroupKFold per kafe, sehingga validation/test tidak bocor
         gs = GridSearchCV(est, grid, cv=cv, scoring="neg_mean_absolute_error", n_jobs=-1)
@@ -123,13 +137,13 @@ OUT_DIR.mkdir(parents=True, exist_ok=True)
 hasil.to_csv(OUT_DIR / "forecasting_rasio_hasil.csv", index=False)
 
 # Model terpilih: MAE validation terkecil (test hanya dipakai untuk laporan akhir)
-model_rows = hasil[(hasil.Data == "VALIDATION") & (hasil["Set fitur"] != "-")]
+model_rows = hasil[(hasil.Data == "VALIDATION") & hasil["Set fitur"].isin(["Dasar (7)", "Dengan FE (12)"])]
 pilih = model_rows.sort_values("MAE (poin %)").iloc[0]
 uji_pilih = hasil[(hasil.Data == "TEST") & (hasil.Model == pilih.Model) & (hasil["Set fitur"] == pilih["Set fitur"])].iloc[0]
 uji_naif = hasil[(hasil.Data == "TEST") & (hasil.Model == "Baseline naif (rasio minggu ini)")].iloc[0]
 
 # Kepentingan fitur model terpilih (permutation-free: pakai koefisien / feature_importances_)
-fitur_pilih = FITUR_FE if pilih["Set fitur"].startswith("Dengan") else FITUR_DASAR
+fitur_pilih = dict(SET_FITUR)[pilih["Set fitur"]]
 est, _ = kandidat[pilih.Model]
 est.set_params(**param_terbaik[(pilih.Model, pilih["Set fitur"])])
 est.fit(train[fitur_pilih], train.target_ratio_next)
@@ -143,7 +157,7 @@ imp = (imp / imp.sum()).sort_values(ascending=False)
 # Model yang mengalahkan baseline naif di VALIDATION dan TEST sekaligus (lebih bisa dipercaya daripada selisih kecil)
 naif = hasil[hasil.Model == "Baseline naif (rasio minggu ini)"].set_index("Data")["MAE (poin %)"]
 konsisten = []
-for (m, s), grp in hasil[hasil["Set fitur"] != "-"].groupby(["Model", "Set fitur"]):
+for (m, s), grp in hasil[hasil["Set fitur"].isin(["Dasar (7)", "Dengan FE (12)"])].groupby(["Model", "Set fitur"]):
     mae = grp.set_index("Data")["MAE (poin %)"]
     if (mae < naif).all():
         konsisten.append((m, s, round(float(naif["TEST"] - mae["TEST"]), 2), float(mae["VALIDATION"])))
@@ -163,6 +177,42 @@ else:
     kalimat_konsisten = "Tidak ada model yang konsisten mengalahkan baseline naif; gunakan rasio minggu ini sebagai ramalan sederhana."
 
 
+# ---------------------------------------------------------------- model untuk aplikasi
+# Aturan sama dengan rekomendasi di atas: dari set "Aplikasi (5)", ambil model yang mengalahkan baseline naif
+# di VALIDATION dan TEST, lalu MAE VALIDATION terkecil (bila tidak ada, MAE VALIDATION terkecil saja).
+# Model lalu dilatih ulang di TRAIN dengan parameter terbaik.
+app_val = hasil[(hasil.Data == "VALIDATION") & (hasil["Set fitur"] == "Aplikasi (5)")]
+app_kons = []
+for m in app_val.Model:
+    mae = hasil[(hasil.Model == m) & (hasil["Set fitur"] == "Aplikasi (5)")].set_index("Data")["MAE (poin %)"]
+    if (mae < naif).all():
+        app_kons.append(m)
+app_pilih = (app_val[app_val.Model.isin(app_kons)] if app_kons else app_val).sort_values("MAE (poin %)").iloc[0]
+app_test = hasil[(hasil.Data == "TEST") & (hasil.Model == app_pilih.Model) & (hasil["Set fitur"] == "Aplikasi (5)")].iloc[0]
+naif_val = hasil[(hasil.Data == "VALIDATION") & (hasil.Model == "Baseline naif (rasio minggu ini)")].iloc[0]
+app_est, _ = kandidat[app_pilih.Model]
+app_est = sklearn.base.clone(app_est).set_params(**param_terbaik[(app_pilih.Model, "Aplikasi (5)")])
+app_est.fit(train[FITUR_APLIKASI], train.target_ratio_next)
+app_unggul = bool(app_test["MAE (poin %)"] < uji_naif["MAE (poin %)"] and app_pilih["MAE (poin %)"] < naif_val["MAE (poin %)"])
+BUNDLE_PATH.parent.mkdir(parents=True, exist_ok=True)
+joblib.dump({
+    "pipeline": app_est,
+    "features": FITUR_APLIKASI,
+    "model_name": app_pilih.Model,
+    "model_version": "forecast-rasio-" + date.today().strftime("%Y%m%d"),
+    "target": "expense_revenue_ratio minggu berikutnya",
+    "metrics": {
+        "mae_validation": float(app_pilih["MAE (poin %)"]) / 100,
+        "mae_test": float(app_test["MAE (poin %)"]) / 100,
+        "mae_test_baseline_naif": float(uji_naif["MAE (poin %)"]) / 100,
+        "f1_macro_status_test": float(app_test["F1 macro status"]),
+        "mengalahkan_baseline": app_unggul,
+    },
+    "params": param_terbaik[(app_pilih.Model, "Aplikasi (5)")],
+    "versions": {"scikit-learn": sklearn.__version__, "numpy": np.__version__, "pandas": pd.__version__},
+}, BUNDLE_PATH)
+
+
 def tabel_md(d):
     kolom = list(d.columns)
     out = ["| " + " | ".join(kolom) + " |", "|" + "---|" * len(kolom)]
@@ -171,6 +221,7 @@ def tabel_md(d):
 
 
 fe = hasil[(hasil.Data == "TEST") & (hasil["Set fitur"] != "-")].pivot(index="Model", columns="Set fitur", values="MAE (poin %)")
+fe = fe[["Dasar (7)", "Dengan FE (12)"]]
 fe["Selisih (poin %)"] = (fe["Dengan FE (12)"] - fe["Dasar (7)"]).round(2)
 fe = fe.reset_index()
 
@@ -202,6 +253,7 @@ Rasio hasil ramalan juga dipetakan ke Sehat/Waspada/Kritis agar bisa dibandingka
 |---|---|
 | Dasar (7) | {", ".join(f"`{f}`" for f in FITUR_DASAR)} |
 | Dengan FE (12) | Dasar + {", ".join(f"`{f}`" for f in FITUR_FE if f not in FITUR_DASAR)} |
+| Aplikasi (5) | {", ".join(f"`{f}`" for f in FITUR_APLIKASI)}: hanya fitur yang bisa dihitung aplikasi dari catatan harian |
 
 Semua fitur FE hanya memakai minggu berjalan dan minggu sebelumnya (lag, rata-rata bergulir 3 minggu,
 perubahan omzet 3 minggu), jadi tidak ada informasi masa depan yang bocor ke fitur.
@@ -234,6 +286,18 @@ Kontribusi fitur model terpilih:
 
 {tabel_md(imp.round(3).rename("Bobot relatif").reset_index().rename(columns={"index": "Fitur"}))}
 
+## Model yang dipasang di aplikasi
+
+Aplikasi hanya mencatat omzet harian dan pengeluaran per kategori, tanpa jadwal gajian (`payroll_due_within_7d`)
+dan perkiraan bahan terbuang (`estimated_inventory_waste_pct`). Karena itu aplikasi memakai set **Aplikasi (5)**.
+Dengan aturan yang sama seperti rekomendasi di atas, model yang dipakai adalah **{app_pilih.Model}** (MAE VALIDATION {app_pilih["MAE (poin %)"]} poin;
+baseline naif {naif_val["MAE (poin %)"]}). Di TEST: MAE **{app_test["MAE (poin %)"]} poin** (baseline naif {uji_naif["MAE (poin %)"]}),
+F1 macro status **{app_test["F1 macro status"]}**. {"Model ini mengalahkan baseline naif di VALIDATION dan TEST." if app_unggul else "Model ini **tidak** konsisten mengalahkan baseline naif, jadi aplikasi menampilkan ramalan beserta rentang galatnya dan menyebut keterbatasan ini."}
+
+Model disimpan ke `GEN-AI/model/api/models/forecast_bundle.joblib` dan dilayani `POST /forecast` di layanan model.
+Backend memanggilnya lewat `GET /api/v1/cashflow/forecast` (7 hari terakhir dan 7 hari sebelumnya), dan halaman Arus Kas
+menampilkan kartu **Ramalan minggu depan** dengan rentang ± MAE TEST.
+
 ## Kesimpulan
 
 {kalimat_pilih} {kalimat_konsisten}
@@ -251,9 +315,12 @@ Setelah ada data asli Gain Circle (minimal beberapa bulan), latih ulang dan band
 3. Ramalan satu minggu ke depan. Untuk horizon lebih panjang galat akan membesar dan perlu dievaluasi ulang.
 4. Rasio di sekitar batas 70% dan 90% paling sulit; galat beberapa poin bisa memindahkan status. Tampilkan rasio
    ramalan beserta rentangnya, bukan hanya label.
-5. Model belum dipasang di backend. Untuk integrasi, ikuti pola `GEN-AI/model/api` (FastAPI) dan kontrak di `docs/KONTRAK_FASTAPI.md`.
+5. Model di aplikasi memakai 5 fitur karena aplikasi tidak mencatat jadwal gajian dan bahan terbuang.
+6. Ramalan memakai 7 hari terakhir. Jika ada hari tanpa catatan omzet atau pengeluaran, ramalan ikut bias.
 """
 (OUT_DIR / "forecasting_rasio.md").write_text(laporan, encoding="utf-8")
 print(hasil.to_string(index=False))
 print(f"\nCocok label: {cocok:.3f} | Terpilih: {pilih.Model} / {pilih['Set fitur']}")
 print(f"Laporan: {OUT_DIR / 'forecasting_rasio.md'}")
+print(f"Model aplikasi: {app_pilih.Model} / Aplikasi (5) | MAE val {app_pilih['MAE (poin %)']} test {app_test['MAE (poin %)']} | unggul={app_unggul}")
+print(f"Bundle: {BUNDLE_PATH}")

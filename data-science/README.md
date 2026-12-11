@@ -137,10 +137,10 @@ Model klasifikasi di `GEN-AI/model` menilai minggu **berjalan**. Untuk peringata
 - **Model yang dibandingkan:** baseline naif (rasio minggu ini), baseline rata-rata 3 minggu, Ridge Regression, Random Forest Regressor, Gradient Boosting Regressor, masing-masing dengan 7 fitur dasar dan 12 fitur (tambahan lag, rata-rata bergulir, perubahan omzet 3 minggu).
 - **Metrik:** MAE, RMSE (poin persen rasio), R², serta akurasi dan F1 macro status minggu depan.
 - **Hasil singkat:** semua model hanya sedikit lebih baik dari baseline naif (kurang dari 1 poin MAE, ±8 poin). Model dengan MAE VALIDATION terkecil (Gradient Boosting) justru kalah dari baseline di TEST; model yang konsisten mengalahkan baseline di VALIDATION dan TEST tercantum di laporan. Kesimpulannya: pada data ini rasio minggu depan sebagian besar mengikuti rasio minggu ini, sehingga forecasting berguna sebagai peringatan, bukan kepastian.
-- **Integrasi:** belum dipasang di backend. Bila dipakai, sajikan lewat FastAPI seperti `GEN-AI/model/api`.
+- **Integrasi:** sudah dipasang. Aplikasi hanya mencatat omzet dan pengeluaran per kategori, jadi dipakai set fitur **Aplikasi (5)** (rasio, tiga proporsi kategori, perubahan omzet). Dengan aturan pemilihan yang sama, model yang dipakai adalah **Random Forest Regressor** (MAE TEST 8,2 poin vs baseline naif 8,43). Skrip menyimpannya ke `GEN-AI/model/api/models/forecast_bundle.joblib`; layanan model melayaninya di `POST /forecast`, backend di `GET /api/v1/cashflow/forecast`, dan halaman Arus Kas menampilkan kartu **Ramalan minggu depan** dengan rentang ± MAE.
 
 ```bash
-python data-science/scripts/model_forecasting_rasio.py      # butuh pandas, scikit-learn (±20 detik)
+GEN-AI/model/api/.venv/bin/python data-science/scripts/model_forecasting_rasio.py   # pakai venv layanan model agar versi scikit-learn sama (±30 detik)
 ```
 
 ---

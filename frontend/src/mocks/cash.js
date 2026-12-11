@@ -122,6 +122,27 @@ export function shap(db, p) {
     { label: 'Omzet terakhir', value: -0.15 },
   ]
 }
+export function forecast(db) {
+  const c = compute(db, { period: 'week' })
+  if (c.ratio == null) return { status: 'belum', period_label: '7 hari terakhir' }
+  const pred = c.ratio + 0.03
+  return {
+    status: 'ok',
+    period_label: '7 hari terakhir',
+    current_ratio: c.ratio,
+    current_status: cashStatus(c.ratio),
+    predicted_ratio: pred,
+    predicted_status: cashStatus(pred),
+    range_low: Math.max(pred - 0.082, 0),
+    range_high: pred + 0.082,
+    trend: 'naik',
+    model_name: 'Random Forest Regressor',
+    model_version: 'forecast-rasio-demo',
+    mae_test: 0.082,
+    beats_baseline: true,
+    warnings: [],
+  }
+}
 export function history(db) {
   const c = compute(db, { period: 'month' })
   const t = c.today

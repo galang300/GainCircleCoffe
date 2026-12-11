@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Donut, GroupedBars, NetBars, RatioMeter, ShapBars } from '../../features/cashflow/charts'
+import ForecastCard from '../../features/cashflow/ForecastCard'
 import Button from '../../components/ui/Button'
 import { DataBadge, EmptyState, ErrorState, Skeleton } from '../../components/ui/Feedback'
 import { CashStatus, Chip, Segmented } from '../../components/ui/Pill'
@@ -26,14 +27,16 @@ export default function ArusKas() {
   const [category, setCategory] = useState('')
   const q = useAsync(async () => {
     const p = { period, category: category || undefined }
-    const [summary, series, categories, shap, history] = await Promise.all([
+    const [summary, series, categories, shap, history, forecast] = await Promise.all([
       cashApi.summary(p),
       cashApi.series(p),
       cashApi.categories(p),
       cashApi.shap(p),
       cashApi.history(),
+      // Ramalan bersifat tambahan: kegagalannya tidak boleh menggagalkan halaman
+      cashApi.forecast().catch(() => ({ status: 'error' })),
     ])
-    return { summary, series, categories, shap, history }
+    return { summary, series, categories, shap, history, forecast }
   }, [period, category])
   const ask = (text) => nav('/dashboard/asisten', { state: { q: text } })
   const [draft, setDraft] = useState('')
@@ -188,6 +191,13 @@ export default function ArusKas() {
               </Button>
             </div>
           )}
+
+          <Panel
+            title="Ramalan minggu depan"
+            sub="Model regresi meramal rasio pengeluaran / omzet 7 hari ke depan dari 7 hari terakhir"
+          >
+            <ForecastCard forecast={q.data.forecast} />
+          </Panel>
 
           <Panel title="Inflow vs Outflow" sub={`Grouped bar · juta rupiah per ${unit}`}>
             <div className="mb-2 flex gap-5 text-xs font-bold">
