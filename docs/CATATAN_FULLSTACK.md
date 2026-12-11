@@ -292,7 +292,9 @@ Sudah dikerjakan di cabang `feat/integrasi-genai-backend`:
 - Backend no. 4: validasi Joi untuk `:code` (format `GC-YYMM-NNNN`), `:id` meja (`T01`…), dan `:id` pengeluaran, beserta tes.
 - Frontend no. 1: `frontend/.env.example` memakai port 5000.
 
-Masih terbuka: deploy (Neon, Render, Vercel), link Figma, screenshot versi online, backend no. 5 (aturan status meja).
+Deploy selesai (11 Desember 2026): frontend https://gain-circle-coffe.vercel.app, backend https://gaincircle-backend-production.up.railway.app (Railway, karena Render Free meminta kartu kredit), database Neon. Mode demo `OTP_DISABLED=true` aktif.
+
+Masih terbuka: link Figma, screenshot versi online, backend no. 5 (aturan status meja).
 
 ### Urutan pengerjaan yang disarankan
 
