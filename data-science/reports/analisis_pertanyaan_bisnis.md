@@ -1,7 +1,7 @@
 # Analisis Pertanyaan Bisnis
 
 > Dibuat otomatis oleh `data-science/scripts/analisis_pertanyaan_bisnis.py`. Jalankan ulang skripnya bila data berubah.
-> **Data simulasi** (`SIMULATED_DEMO_NOT_GAINCIRCLE`, 18 kafe × 43 minggu), bukan keuangan Gain Circle. Ambang 70%/90% masih provisional.
+> **Data simulasi** (`SIMULATED_DEMO_NOT_GAINCIRCLE`, 18 kafe × 43 minggu), bukan keuangan Gain Circle. Ambang 70%/90% sudah disetujui owner.
 > Analisis data publik mentah (105 minggu) ada di `README.md` §4 dan `GainCircle_PreMeeting_Technical_Notes.md`.
 
 ## Pemeriksaan ketepatan data
@@ -73,4 +73,4 @@ Di aplikasi, "Operasional lain" adalah gabungan Sewa & utilitas, Marketing & eve
    Rinci pengeluaran operasional per sub-kategori agar penyebabnya (sewa, listrik, promosi, perbaikan) terlihat.
 2. Tampilkan rasio dan faktor penyebab, bukan hanya label, karena minggu di dekat batas 70%/90% mudah berpindah kelas.
 3. Jangan menilai bila omzet atau pengeluaran periode berjalan belum dicatat (status `belum`).
-4. Ulangi analisis ini dengan data asli Gain Circle sebelum ambang 70%/90% ditetapkan final bersama owner.
+4. Ulangi analisis ini dengan data asli Gain Circle untuk memastikan pola pemicu yang sama juga berlaku di kafe ini.

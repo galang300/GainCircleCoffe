@@ -108,10 +108,10 @@ Diuji terhadap aplikasi produksi (frontend Vercel, backend Railway, database Neo
 Screenshot dashboard: [tahap 1 Sehat](reports/uji-arus-kas/kas-1-sehat.jpg), [tahap 2 Waspada](reports/uji-arus-kas/kas-2-waspada.jpg), [tahap 3 Kritis](reports/uji-arus-kas/kas-3-kritis.jpg).
 
 Temuan saat uji:
-1. Kartu **Aturan Label** di halaman Arus Kas menulis "Disepakati bersama owner", padahal ambang 70%/90% masih provisional (lihat §5).
-2. Grafik **Net Cashflow** tidak menggambar batang untuk nilai negatif (Desember −1,0 jt hanya tampil sebagai angka).
+1. Kartu **Aturan Label** di halaman Arus Kas menulis "Disepakati bersama owner". Ini **sudah sesuai**: ambang 70%/90% disetujui owner (lihat §5 no. 1).
+2. Grafik **Net Cashflow** tidak menggambar batang untuk nilai negatif (Desember −1,0 jt hanya tampil sebagai angka). **Diperbaiki** di PR #17.
 
-Data uji tahap 1–3 masih tersimpan di database produksi (tanggal 10–11 Desember 2026, catatan pengeluaran berisi "Uji ...").
+Setelah uji, data tahap 1–3, riwayat penilaian kas 11 Desember, dan percakapan uji dengan Asisten AI **dihapus** dari database produksi, sehingga dashboard kembali berstatus `belum`. Reservasi uji `GC-2612-0200` tetap tercatat dengan status `dibatalkan`.
 
 ---
 
@@ -121,7 +121,7 @@ Catat jawaban owner pada pertemuan demo Minggu 4 untuk dimasukkan ke `docs/KEPUT
 
 | # | Pertanyaan untuk Owner | Jawaban Owner | Tindak Lanjut |
 |---|---|---|---|
-| 1 | Apakah ambang **Sehat ≤ 70%**, **Waspada 70–90%**, **Kritis > 90%** sudah sesuai dengan kondisi operasional Gain Circle Coffee? | `[ ] Setuju  [ ] Ubah ke: ___` | Perbarui konstanta jika diubah |
+| 1 | Apakah ambang **Sehat ≤ 70%**, **Waspada 70–90%**, **Kritis > 90%** sudah sesuai dengan kondisi operasional Gain Circle Coffee? | `[x] Setuju` (dicatat 11 Desember 2026) | Tidak ada perubahan konstanta |
 | 2 | Jika kafe tutup atau omzet harian `Rp0`, apakah tetap dicatat libur/tidak dinilai, bukan dianggap Kritis? | `[ ] Ya  [ ] Tidak` | Konfirmasi ke tim Full-Stack |
 | 3 | Apakah tersedia data catatan pengeluaran/omzet riil (tanpa identitas pelanggan) untuk validasi tambahan? | `[ ] Ada  [ ] Belum ada` | Jika belum ada, pertahankan label `provisional / sintetis` |
 | 4 | Apakah 6 kategori pengeluaran (`Bahan baku`, `Gaji & upah`, `Sewa & utilitas`, `Marketing & event`, `Peralatan & perawatan`, `Lainnya`) sudah sesuai kebutuhan pencatatan harian? | `[ ] Sesuai  [ ] Tambah/Ubah: ___` | Sesuaikan jika ada perubahan |

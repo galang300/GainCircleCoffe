@@ -64,8 +64,8 @@ def create_app(service: ModelService | None = None) -> FastAPI:
         description=(
             "Mengklasifikasikan status kas periode 7 hari menjadi **SEHAT / WASPADA / KRITIS** dari omzet dan "
             "pengeluaran per kategori, beserta kategori penyebabnya.\n\n"
-            "Label memakai aturan **provisional** rasio pengeluaran/omzet (≤70% Sehat, 70–90% Waspada, "
-            ">90% Kritis) yang belum disetujui owner. Model dilatih dengan data sintetis."
+            "Label memakai ambang rasio pengeluaran/omzet (≤70% Sehat, 70–90% Waspada, "
+            ">90% Kritis) yang sudah disetujui owner. Model dilatih dengan data sintetis."
         ),
     )
     try:

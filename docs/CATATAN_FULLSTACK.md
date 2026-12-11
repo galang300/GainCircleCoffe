@@ -228,7 +228,7 @@ Layanan GEN-AI bisa ditambahkan dari image `GEN-AI/model/api` dan `GEN-AI/assist
 
 ## 7. Batasan yang perlu diketahui
 
-- Model dilatih dengan **data sintetis**, dan ambang Sehat < 70% ≤ Waspada < 90% ≤ Kritis belum disetujui owner. Status adalah alat bantu, bukan keputusan final.
+- Model dilatih dengan **data sintetis**. Ambang Sehat ≤ 70% < Waspada ≤ 90% < Kritis sudah disetujui owner (11 Desember 2026). Status adalah alat bantu, bukan keputusan final.
 - Model menilai **periode berjalan**, bukan meramal minggu depan.
 - Kuota LLM berbayar: hindari tes beban atau spam ke `/assistant/messages`.
 
