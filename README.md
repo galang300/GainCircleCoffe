@@ -28,6 +28,27 @@ Owner memantau kesehatan arus kas (Sehat / Waspada / Kritis) dan bertanya ke asi
 Database: Neon PostgreSQL (free, Singapura). Backend memakai Railway Hobby ($5/bulan) karena Render Free meminta kartu kredit; `backend/Dockerfile` yang sama juga siap untuk Render (`render.yaml`).
 Langkah deploy: [`docs/CATATAN_FULLSTACK.md` §5](docs/CATATAN_FULLSTACK.md#5-deploy-free-tier-dan-docker).
 
+### Uji aplikasi online (11 Desember 2026)
+
+Diuji otomatis dengan Playwright terhadap https://gain-circle-coffe.vercel.app (ponsel 390 px dan desktop 1440 px):
+
+| Alur | Hasil |
+|---|---|
+| Beranda dan halaman dashboard di ponsel | Tampil tanpa geser horizontal |
+| Pelanggan login → pilih tanggal, jam, meja → konfirmasi → e-ticket → Tiket saya | Berhasil (reservasi uji dibatalkan setelahnya) |
+| Staf login → daftar reservasi, detail tiket, status meja | Berhasil |
+| Staf membuka halaman Arus Kas | Ditolak (akses khusus owner) |
+| Owner membuka Arus Kas tanpa data bulan berjalan | Menampilkan "Belum cukup data", model tidak dipanggil |
+| Owner bertanya ke Asisten AI | Dijawab lewat layanan GEN-AI (intent `tanya_status_kas`, 0,93) |
+
+| Ponsel | | |
+|---|---|---|
+| ![Beranda](frontend/docs/screenshots/online/online-ponsel-beranda.jpg) | ![Pilih meja](frontend/docs/screenshots/online/online-ponsel-pilih-meja.jpg) | ![E-ticket](frontend/docs/screenshots/online/online-ponsel-eticket.jpg) |
+
+| Desktop | |
+|---|---|
+| ![Detail reservasi staf](frontend/docs/screenshots/online/online-desktop-staf-detail.jpg) | ![Asisten AI owner](frontend/docs/screenshots/online/online-desktop-owner-asisten.jpg) |
+
 ## Mulai cepat dengan Docker (database + backend)
 
 ```bash
@@ -50,7 +71,7 @@ Akun demo dan penjelasan lengkap ada di [`frontend/README.md`](frontend/README.m
 
 ## Pemenuhan checklist
 
-Status `⏳` berarti butuh tindakan di luar repo (akun hosting, link desain). Sisanya sudah ada di kode.
+Semua butir sudah punya bukti di repo atau di aplikasi online.
 
 ### Data Science
 
@@ -93,8 +114,8 @@ Status `⏳` berarti butuh tindakan di luar repo (akun hosting, link desain). Si
 | Riwayat hasil Gen AI di database | Tabel `assistant_messages` dan `cashflow_assessments` (`002_cashflow_ai.sql`) |
 | Validasi schema (Joi) | Body, query, dan parameter URL (`*.schema.js`, `middleware/validate.js`) |
 | Penanganan kegagalan dengan pesan jelas | `AppError` + `errorHandler`, `model_error` di Arus Kas, `AI_UNAVAILABLE` + ringkasan tanpa AI di Asisten |
-| Mockup sebelum pengembangan | ⏳ Tambahkan link Figma di sini: _link Figma_ |
-| Antarmuka responsif dengan keputusan desain | [`frontend/docs/CATATAN_DESAIN.md`](frontend/docs/CATATAN_DESAIN.md), [`frontend/docs/screenshots/`](frontend/docs/screenshots/) |
+| Mockup sebelum pengembangan | ✅ [Mockup Figma Gain Coffe](https://www.figma.com/design/NyrDeK2NMJAHUlRjJuxwgE/Gain-Coffe-Mockup?node-id=0-1&p=f); perbedaan implementasi dari mockup di [`frontend/docs/CATATAN_DESAIN.md`](frontend/docs/CATATAN_DESAIN.md) |
+| Antarmuka responsif dengan keputusan desain | [`frontend/docs/CATATAN_DESAIN.md`](frontend/docs/CATATAN_DESAIN.md); screenshot versi online di ponsel dan desktop: [`frontend/docs/screenshots/online/`](frontend/docs/screenshots/online/) (lihat **Uji aplikasi online**) |
 | Git dan GitHub | Repo ini, alur PR di [`CONTRIBUTING.md`](CONTRIBUTING.md), CI frontend dan backend di `.github/workflows/` |
 | Kontrak API disepakati | [`docs/KONTRAK_API.md`](docs/KONTRAK_API.md), [`docs/KONTRAK_FASTAPI.md`](docs/KONTRAK_FASTAPI.md), [`docs/KEPUTUSAN.md`](docs/KEPUTUSAN.md) |
 | Deploy ke free tier | ✅ Frontend di Vercel (free), database di Neon (free), GEN-AI di Hugging Face (free); backend di Railway Hobby. Link di bagian **Aplikasi online** |

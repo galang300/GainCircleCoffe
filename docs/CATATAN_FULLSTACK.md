@@ -294,7 +294,9 @@ Sudah dikerjakan di cabang `feat/integrasi-genai-backend`:
 
 Deploy selesai (11 Desember 2026): frontend https://gain-circle-coffe.vercel.app, backend https://gaincircle-backend-production.up.railway.app (Railway, karena Render Free meminta kartu kredit), database Neon. Mode demo `OTP_DISABLED=true` aktif.
 
-Masih terbuka: link Figma, screenshot versi online, backend no. 5 (aturan status meja).
+Link Figma dan screenshot versi online sudah ditambahkan ke README (bagian **Pemenuhan checklist** dan **Uji aplikasi online**).
+
+Masih terbuka: backend no. 5 (aturan status meja).
 
 ### Urutan pengerjaan yang disarankan
 
