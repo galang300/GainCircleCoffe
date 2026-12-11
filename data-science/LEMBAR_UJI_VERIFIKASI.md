@@ -114,6 +114,7 @@ Temuan saat uji:
 Uji tambahan 11 Desember 2026:
 - **Rasio 93% saat demo** (omzet Rp30 jt, pengeluaran Rp28 jt): model menilai **Waspada** (keyakinan ±100%), padahal ambang owner menyatakan Kritis. Model memang lemah di rasio 90–100% karena data latih sintetis. **Diperbaiki** di PR #18: ambang owner menjadi batas bawah status, jadi tampil **Kritis** dengan keterangan penilaian model.
 - **Lonjakan Gaji & upah** (§3 no. 2): lulus, lihat tabel §3.
+- **Bot Telegram** (backend Railway, chat ID owner terdaftar): `/status` membalas KRITIS 93%, omzet Rp30,0 jt, pengeluaran Rp28,0 jt, keterangan ambang owner, faktor Bahan baku, dan peringatan, sama dengan dashboard.
 - **Ramalan minggu depan** (model regresi Random Forest, `GET /cashflow/forecast`): dengan data skenario Gaji & upah, rasio 7 hari terakhir 84% diramal menjadi 81% (rentang 73–89%, Waspada). [Screenshot kartu ramalan](reports/uji-arus-kas/kas-4-ramalan.jpg).
 
 Setelah uji, data tahap 1–3, riwayat penilaian kas 11 Desember, dan percakapan uji dengan Asisten AI **dihapus** dari database produksi, sehingga dashboard kembali berstatus `belum`. Reservasi uji `GC-2612-0200` tetap tercatat dengan status `dibatalkan`.
