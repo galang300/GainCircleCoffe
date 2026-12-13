@@ -62,7 +62,7 @@ Seluruh proses wrangling yang dapat direproduksi tersimpan di `proses_data.py` (
 
 ### Rekomendasi Solusi untuk Tim
 1. **Gunakan `BELUM_ADA_DATA` sebagai Pengaman:** Jika omzet atau pengeluaran periode berjalan belum tercatat, sistem wajib menampilkan status `belum` (bukan memaksa klasifikasi Kritis).
-2. **Gunakan Skenario Sintetis Seimbang untuk Pipeline ML:** Karena data publik mentah tidak memiliki kelas `Waspada`, tim menyepakati penggunaan `data_model_sintetis.csv` (774 baris dengan distribusi kelas seimbang) untuk melatih dan mengevaluasi pipeline klasifikasi 3 kelas serta penjelasan faktor penyebabnya.
+2. **Gunakan Skenario Sintetis Seimbang untuk Pipeline ML:** Karena data publik mentah tidak memiliki kelas `Waspada`, tim menyepakati penggunaan `data_model_sintetis.csv` (774 baris dengan distribusi kelas seimbang) untuk melatih dan mengevaluasi pipeline klasifikasi 3 kelas serta penjelasan faktor penyebabnya, dan perlu di garis bawahi data_model_sintetis tersebut merupakan data dummy hasil referensi dari beberapa sumber data tersebut sehingga kita belum bisa mengakses data asli dari pemilik umkm karena masih belum ada.
 3. **Pemisahan Fitur Anti-Leakage:** Kolom `expense_revenue_ratio` dan margin tidak boleh dipakai sebagai fitur jika ingin membaca kontribusi masing-masing kategori (`cogs`, `payroll`, `operating`).
 4. **Ambang Disetujui Owner:** Ambang 70%/90% sudah disetujui owner Gain Circle Coffee (dicatat 11 Desember 2026). Validasi berikutnya cukup memastikan model tetap akurat saat data asli Gain Circle tersedia.
 
