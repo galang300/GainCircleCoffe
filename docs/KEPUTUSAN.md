@@ -45,7 +45,7 @@ Semua nilai ini sudah dipakai sebagai asumsi di kode (`frontend/src/lib/constant
 | 5 | Kebijakan no-show | Aktif 15 menit setelah jam mulai, meja dilepas, tanpa sanksi |
 | 6 | Pelanggan walk-in | Tidak tercatat otomatis di sistem |
 | 7 | Hak akses staf | Staf tidak melihat rasio/status kas. Owner melihat semuanya |
-| 8 | Batas reservasi aktif per akun | Belum didefinisikan |
+| 8 | Batas reservasi aktif per akun | **5 reservasi aktif** dan **2 meja untuk jam yang sama** per akun (anti borong meja; bisa diubah lewat `MAX_ACTIVE_RESERVATIONS` / `MAX_RESERVATIONS_PER_SLOT`). *Usulan QA, perlu konfirmasi owner* |
 | 9 | Reset kata sandi | Tidak ada. Diarahkan ke owner |
 | 10 | Omzet `Rp0` / kafe tutup | Tidak dinilai (status `belum`), bukan Kritis (**dikonfirmasi owner** saat UAT, 11 Desember 2026) |
 | 11 | Data keuangan riil untuk validasi | **Ada** (konfirmasi owner, 11 Desember 2026). Diserahkan lewat penyimpanan tim, tidak masuk repo publik; model dilatih ulang setelah data diterima |
@@ -67,3 +67,17 @@ Semua nilai ini sudah dipakai sebagai asumsi di kode (`frontend/src/lib/constant
 | Aturan label sementara (`<=70%` Sehat, `70–90%` Waspada, `>90%` Kritis, `BELUM_ADA_DATA`) | Disepakati (disetujui owner) | `data-science/README.md`, `GEN-AI/model/Penjelasan_model_klasifikasi.md` | Ambang 70%/90% disetujui owner Gain Circle Coffee, dicatat 11 Desember 2026 |
 | Kontrak Backend Express ↔ FastAPI (`/predict`, `/internal/v1/assistant/answer`) | Disepakati | `docs/KONTRAK_FASTAPI.md`, `docs/CATATAN_FULLSTACK.md` | Disetujui tim Full-stack (Razan Muhammad Rizqi), 11 Desember 2026. Digabung lewat PR #8 dan #12 |
 | Kontrak Frontend ↔ Backend (`/api/v1/*`) | Disepakati | `docs/KONTRAK_API.md` | Selaras di cabang `feat/integrasi-genai-backend` |
+
+## Keputusan teknis tambahan (QA akhir, 15 Desember 2026)
+
+| # | Hal | Keputusan | Alasan |
+|---|---|---|---|
+| 14 | Check-in | Hanya pada hari reservasi dan sebelum slot berakhir (datang lebih awal di hari yang sama boleh) | Mencegah tiket tanggal lain ditandai hadir; tidak menghalangi tamu yang datang lebih awal |
+| 15 | OTP | Percobaan dikurangi atomik di database, kode sekali pakai, hash HMAC berkunci `JWT_SECRET`; kirim ulang hanya bila ada tantangan aktif | Permintaan paralel sebelumnya bisa menembus batas 3 percobaan |
+| 16 | `OTP_DISABLED` | Tetap boleh untuk demo, tetapi server mencetak peringatan keras di production | Demo langsung tidak boleh terblokir; risikonya dicatat |
+| 17 | Akun seed | Di production tidak dibuat kecuali `SEED_DEMO_USERS=true`; skrip `user:set-password` untuk mengganti kata sandi akun yang sudah ada | Kata sandi seed tertulis di repo publik |
+| 18 | Rate limit | Dalam memori per proses (cukup untuk 1 instance Railway); lookup tiket dibatasi per IP dan per kode | Menjaga demo tetap sederhana tanpa Redis; bila skala naik, pindah ke penyimpanan bersama |
+| 19 | Edit profil | Nama dan nomor WhatsApp bisa diubah; email tidak (perlu OTP ulang). Ganti kata sandi tersedia. Lupa kata sandi tetap lewat owner (keputusan #9) | Permintaan desain; tidak menambah risiko verifikasi email |
+| 20 | Lupa kode tiket untuk tamu | Tidak diimplementasikan | Menampilkan tiket hanya dari nomor HP membuka kebocoran data; tamu cukup masuk ke akun atau memakai kode + 4 digit HP |
+| 21 | Impor omzet | Maks. 3.700 baris, tanggal ≥ 2020-01-01, omzet ≤ Rp100 miliar, angka dibaca ketat | Menolak data yang diam-diam salah (mis. `1e3` → 13 pada versi sebelumnya) |
+| 22 | Stack frontend | React Router **v7** (bukan v6) dan JavaScript (bukan TypeScript); validasi form memakai react-hook-form + zod | Dipilih saat implementasi; seluruh kode dan tes konsisten dengan pilihan ini |

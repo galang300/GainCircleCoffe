@@ -1,6 +1,6 @@
 # Gain Circle · Core Backend API
 
-Backend Core Service untuk sistem reservasi meja dan manajemen operasional **Gain Circle Coffee** (Jl. Pacar No. 2, Surabaya).
+Backend Core Service untuk sistem reservasi meja dan manajemen operasional **Gain Circle Coffee** (Jl. Bratang Wetan No. 12, Surabaya).
 
 ## Tech Stack
 
@@ -19,6 +19,8 @@ Backend Core Service untuk sistem reservasi meja dan manajemen operasional **Gai
 backend/
   migrations/
     001_init.sql       # Skema PostgreSQL (users, otp_codes, tables, reservations, finance)
+    002_cashflow_ai.sql # Riwayat penilaian kas dan percakapan asisten
+    003_otp_hardening.sql # Kolom verified_at untuk OTP (kirim ulang hanya pada tantangan aktif)
   src/
     config/            # Env dan konstanta domain (slot, denah meja, kategori)
     db/                # Pool PostgreSQL, runner migrasi, dan seeder
@@ -86,11 +88,35 @@ Kirim `/id` ke bot untuk mengetahui chat ID. Kode: `src/integrations/telegram.js
 - **Staff:** `staf@gaincircle.id` / `staf12345`
 - **Owner:** `owner@gaincircle.id` / `owner12345`
 
+> Kata sandi ini **tertulis di repo publik**. Di `NODE_ENV=production`, seed **tidak** membuat akun demo kecuali `SEED_DEMO_USERS=true`.
+> Untuk akun yang sudah terlanjur ada di database online (mis. Neon), ganti kata sandinya:
+> `DATABASE_URL=... npm run user:set-password -- owner@gaincircle.id` (kata sandi ditanyakan di terminal, min. 12 karakter).
+
+### Variabel lingkungan penting di production
+
+| Variabel | Aturan |
+|---|---|
+| `JWT_SECRET` | Wajib acak ≥ 32 karakter dan bukan nilai contoh; server menolak start bila tidak. Buat: `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"` |
+| `CORS_ORIGIN` | Alamat frontend (boleh dipisah koma). `*` ditolak di production |
+| `DATABASE_URL` | Wajib. Neon: tambahkan `?sslmode=require` |
+| `OTP_DISABLED` | `true` hanya untuk demo (kata sandi saja cukup untuk masuk). Server mencetak peringatan keras saat ini aktif |
+| `MAX_ACTIVE_RESERVATIONS` / `MAX_RESERVATIONS_PER_SLOT` | Batas per akun (default 5 / 2) |
+| `RATE_LIMIT_ENABLED` | Default aktif (kecuali `NODE_ENV=test`) |
+
+Health check: `/api/v1/health` (proses hidup) dan `/api/v1/health/ready` (termasuk cek database).
+
 ## Menjalankan Tes
 
 ```bash
-npm test
+npm test                    # tes cepat dengan database tiruan (28 tes)
+# tes integrasi dengan PostgreSQL ASLI (database di-reset: pakai database khusus uji!)
+createdb gc_test
+TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/gc_test npm run test:integration   # 27 tes
 ```
+
+Tes integrasi membuktikan hal yang tidak bisa dibuktikan mock: anti double-booking di bawah 20 permintaan paralel,
+OTP tidak bisa ditembus dengan permintaan serentak, batas reservasi per akun, SSE tanpa kode tiket, parsing CSV, dan konfigurasi production yang menolak secret lemah.
+CI (`.github/workflows/backend.yml`) menjalankan keduanya + `npm audit`.
 
 ## Menyambungkan ke Frontend
 
