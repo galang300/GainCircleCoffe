@@ -171,4 +171,42 @@ describe('impor sales (parser CSV di backend tiruan)', () => {
         .status,
     ).toBe(422)
   })
+  it('edit profil: nama & HP tersimpan (HP dinormalkan), data tidak valid => 422, tanpa login => 401', async () => {
+    const h = await login('raka@email.com', 'password123')
+    const ok = await call('PATCH', '/auth/me', { headers: h, body: { name: 'Raka Baru', phone: '0812 3456 7890' } })
+    expect(ok.status).toBe(200)
+    expect(ok.body.data).toMatchObject({ name: 'Raka Baru', email: 'raka@email.com' })
+    expect((await call('GET', '/auth/me', { headers: h })).body.data.name).toBe('Raka Baru')
+    const bad = await call('PATCH', '/auth/me', { headers: h, body: { name: 'R', phone: 'abc' } })
+    expect(bad.status).toBe(422)
+    expect(Object.keys(bad.body.error.fields)).toEqual(['name', 'phone'])
+    expect((await call('PATCH', '/auth/me', { body: { name: 'Raka', phone: '081234567890' } })).status).toBe(401)
+  })
+  it('ganti kata sandi: sandi lama salah => 422; benar => bisa login dengan sandi baru', async () => {
+    const h = await login('raka@email.com', 'password123')
+    const wrong = await call('POST', '/auth/change-password', {
+      headers: h,
+      body: { current_password: 'salah', new_password: 'kataSandiBaru1' },
+    })
+    expect(wrong.status).toBe(422)
+    expect(wrong.body.error.code).toBe('INVALID_CURRENT_PASSWORD')
+    const ok = await call('POST', '/auth/change-password', {
+      headers: h,
+      body: { current_password: 'password123', new_password: 'kataSandiBaru1' },
+    })
+    expect(ok.status).toBe(200)
+    expect(
+      (await call('POST', '/auth/login', { body: { email: 'raka@email.com', password: 'password123' } })).status,
+    ).toBe(401)
+    expect(
+      (await call('POST', '/auth/login', { body: { email: 'raka@email.com', password: 'kataSandiBaru1' } })).status,
+    ).toBe(200)
+  })
+  it('/reservations/mine menyertakan created_at', async () => {
+    const h = await login('raka@email.com', 'password123')
+    await book(h)
+    const items = (await call('GET', '/reservations/mine', { headers: h, query: { status: 'upcoming' } })).body.data.items
+    expect(items.length).toBeGreaterThan(0)
+    expect(items.every((i) => !Number.isNaN(Date.parse(i.created_at)))).toBe(true)
+  })
 })

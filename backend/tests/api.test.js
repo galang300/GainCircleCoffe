@@ -106,15 +106,45 @@ function runMockQuery(sql, params = []) {
     const o = list[0]
     return { rowCount: o ? 1 : 0, rows: o ? [o] : [] }
   }
-  if (s.startsWith('UPDATE otp_codes SET attempts_left = attempts_left - 1')) {
+  if (s.startsWith('UPDATE otp_codes SET attempts_left = $2 WHERE id = $1')) {
     const o = mem.otps.find((x) => x.id === params[0])
-    o.attempts_left -= 1
-    return { rowCount: 1, rows: [{ attempts_left: o.attempts_left }] }
-  }
-  if (s.startsWith('UPDATE otp_codes SET used_at = NOW() WHERE id =')) {
-    const o = mem.otps.find((x) => x.id === params[0])
-    if (o) o.used_at = new Date()
+    o.attempts_left = params[1]
     return { rowCount: 1, rows: [] }
+  }
+  if (s.startsWith('UPDATE otp_codes SET used_at = NOW(), verified_at = NOW() WHERE id =')) {
+    const o = mem.otps.find((x) => x.id === params[0])
+    if (o) {
+      o.used_at = new Date()
+      o.verified_at = new Date()
+    }
+    return { rowCount: 1, rows: [] }
+  }
+  // resend: baris OTP terbaru (apa pun status pakainya) + cek jendela tantangan
+  if (s.startsWith('SELECT resend_available_at, verified_at FROM otp_codes')) {
+    const o = mem.otps
+      .filter((x) => x.email === params[0] && x.purpose === params[1])
+      .sort((a, b) => b.id - a.id)[0]
+    return { rowCount: o ? 1 : 0, rows: o ? [o] : [] }
+  }
+  if (s.startsWith('SELECT 1 FROM otp_codes WHERE email = $1 AND purpose = $2 AND verified_at IS NULL')) {
+    const hit = mem.otps.some(
+      (x) =>
+        x.email === params[0] &&
+        x.purpose === params[1] &&
+        !x.verified_at &&
+        Date.now() - x.created_at.getTime() < params[2] * 60_000,
+    )
+    return { rowCount: hit ? 1 : 0, rows: hit ? [{ '?column?': 1 }] : [] }
+  }
+  if (s.startsWith('SELECT COUNT(*)::int AS total FROM otp_codes WHERE email = $1 AND purpose = $2 AND verified_at IS NULL')) {
+    const total = mem.otps.filter(
+      (x) =>
+        x.email === params[0] &&
+        x.purpose === params[1] &&
+        !x.verified_at &&
+        Date.now() - x.created_at.getTime() < params[2] * 60_000,
+    ).length
+    return { rowCount: 1, rows: [{ total }] }
   }
 
   // Tables
@@ -230,6 +260,19 @@ function runMockQuery(sql, params = []) {
       (x) => x.user_id === params[0] && x.idempotency_key === params[1],
     )
     return { rowCount: r ? 1 : 0, rows: r ? [r] : [] }
+  }
+  if (s.startsWith('SELECT id FROM users WHERE id = $1 FOR UPDATE')) {
+    return { rowCount: 1, rows: [{ id: params[0] }] }
+  }
+  if (s.startsWith('SELECT COUNT(*)::int AS total, COUNT(*) FILTER')) {
+    const [userId, date, slot, today] = params
+    const mine = mem.reservations.filter(
+      (r) => r.user_id === userId && ['dikonfirmasi', 'check_in'].includes(r.status) && r.reservation_date >= today,
+    )
+    return {
+      rowCount: 1,
+      rows: [{ total: mine.length, same_slot: mine.filter((r) => r.reservation_date === date && r.slot_id === slot).length }],
+    }
   }
   if (s.startsWith("SELECT nextval('reservation_code_seq')")) {
     return { rowCount: 1, rows: [{ seq: mem.resSeq++ }] }
@@ -594,7 +637,18 @@ describe('Gain Circle Core Backend API', () => {
     expect(earlyNoShow.status).toBe(422)
     expect(earlyNoShow.body.error.code).toBe('NOT_ALLOWED')
 
-    // Check-in succeeds and records history
+    // Check-in untuk tanggal lain ditolak (hanya sah di hari reservasi)
+    const futureCheckIn = await request(app)
+      .patch(`/api/v1/staff/reservations/${code}`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ action: 'check_in' })
+    expect(futureCheckIn.status).toBe(422)
+    expect(futureCheckIn.body.error.code).toBe('NOT_ALLOWED')
+
+    // Pada hari-H (slot terakhir, selalu masih berjalan/akan datang) check-in berhasil dan tercatat di riwayat
+    const row = mem.reservations.find((r) => r.code === code)
+    row.reservation_date = todayWIB()
+    row.slot_id = '23-00'
     const checkIn = await request(app)
       .patch(`/api/v1/staff/reservations/${code}`)
       .set('Authorization', `Bearer ${ownerToken}`)
