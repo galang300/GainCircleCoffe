@@ -6,6 +6,7 @@ import {
   SLOTS,
   slotById,
 } from '../../config/constants.js'
+import { env } from '../../config/env.js'
 import { query, withTransaction } from '../../db/pool.js'
 import { AppError } from '../../utils/errors.js'
 import { broadcastTablesUpdated } from '../../utils/realtime.js'
@@ -37,41 +38,53 @@ export const toReservationItem = (r) => ({
   status: r.status,
 })
 
-// Rate limiter sederhana di memori untuk /reservations/lookup (5 gagal -> jeda 30 detik)
+// Pembatas laju /reservations/lookup (memori proses): 5 percobaan GAGAL per 60 detik, dihitung per IP
+// DAN per kode tiket (jadi menebak 4 digit untuk satu tiket dari banyak IP tetap terhenti).
+// Entri kedaluwarsa dibersihkan berkala agar Map tidak membengkak.
 const lookupFailures = new Map()
 const LOOKUP_MAX_FAILS = 5
-const LOOKUP_COOLDOWN_MS = 30_000
+const LOOKUP_WINDOW_MS = 60_000
 
-export function checkLookupRateLimit(ip) {
-  const entry = lookupFailures.get(ip)
-  if (entry && entry.until > Date.now()) {
-    const retryAfter = Math.ceil((entry.until - Date.now()) / 1000)
-    throw new AppError(
-      429,
-      'RATE_LIMITED',
-      'Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi.',
-      { retry_after: retryAfter },
-    )
+const lookupKeys = (ip, code) => [`ip:${ip}`, `code:${String(code || '').trim().toUpperCase()}`]
+
+function recentFailures(key, now = Date.now()) {
+  const list = (lookupFailures.get(key) || []).filter((t) => now - t < LOOKUP_WINDOW_MS)
+  if (list.length > 0) lookupFailures.set(key, list)
+  else lookupFailures.delete(key)
+  return list
+}
+
+export function checkLookupRateLimit(ip, code) {
+  const now = Date.now()
+  for (const key of lookupKeys(ip, code)) {
+    const list = recentFailures(key, now)
+    if (list.length >= LOOKUP_MAX_FAILS) {
+      const retryAfter = Math.max(1, Math.ceil((list[0] + LOOKUP_WINDOW_MS - now) / 1000))
+      throw new AppError(
+        429,
+        'RATE_LIMITED',
+        'Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi.',
+        { retry_after: retryAfter },
+      )
+    }
   }
 }
 
-export function recordLookupFailure(ip) {
-  const entry = lookupFailures.get(ip) || { count: 0, until: 0 }
-  entry.count += 1
-  if (entry.count >= LOOKUP_MAX_FAILS) {
-    entry.count = 0
-    entry.until = Date.now() + LOOKUP_COOLDOWN_MS
+export function recordLookupFailure(ip, code) {
+  const now = Date.now()
+  for (const key of lookupKeys(ip, code)) {
+    lookupFailures.set(key, [...recentFailures(key, now), now])
   }
-  lookupFailures.set(ip, entry)
-}
-
-export function clearLookupFailure(ip) {
-  lookupFailures.delete(ip)
 }
 
 export function resetLookupRateLimits() {
   lookupFailures.clear()
 }
+
+setInterval(() => {
+  const now = Date.now()
+  for (const key of [...lookupFailures.keys()]) recentFailures(key, now)
+}, LOOKUP_WINDOW_MS).unref()
 
 export async function listTables() {
   const res = await query(
@@ -172,6 +185,8 @@ export async function createReservation(user, body, idempotencyKey) {
     }
   }
 
+  await reconcileReservationsAndTables()
+
   const slot = slotById(slotId)
   const tableRes = await query('SELECT id, seats, physical_status FROM tables WHERE id = $1', [
     tableId,
@@ -218,6 +233,32 @@ export async function createReservation(user, body, idempotencyKey) {
             'Meja sudah dipesan. Pilih meja atau jam lain.',
           )
         }
+      }
+
+      // Batas per akun (anti-"borong meja"). Baris pengguna dikunci agar permintaan paralel
+      // dari akun yang sama diperiksa berurutan dan batas tidak bisa ditembus serentak.
+      await client.query('SELECT id FROM users WHERE id = $1 FOR UPDATE', [user.id])
+      const activeRes = await client.query(
+        `SELECT COUNT(*)::int AS total,
+                COUNT(*) FILTER (WHERE reservation_date = $2 AND slot_id = $3)::int AS same_slot
+         FROM reservations
+         WHERE user_id = $1 AND status IN ('dikonfirmasi', 'check_in') AND reservation_date >= $4`,
+        [user.id, date, slotId, todayWIB()],
+      )
+      const { total: activeTotal, same_slot: activeSameSlot } = activeRes.rows[0]
+      if (activeTotal >= env.reservation.maxActivePerUser) {
+        throw new AppError(
+          409,
+          'RESERVATION_LIMIT',
+          `Kamu sudah punya ${activeTotal} reservasi aktif (maksimal ${env.reservation.maxActivePerUser}). Selesaikan atau batalkan salah satu dulu.`,
+        )
+      }
+      if (activeSameSlot >= env.reservation.maxPerSlot) {
+        throw new AppError(
+          409,
+          'RESERVATION_LIMIT',
+          `Maksimal ${env.reservation.maxPerSlot} meja per akun untuk jam yang sama.`,
+        )
       }
 
       const seqRes = await client.query("SELECT nextval('reservation_code_seq') AS seq")
@@ -301,7 +342,7 @@ export async function listMyReservations(userId, { status = 'upcoming', page = 1
   const offset = (page - 1) * pageSize
 
   const rowsRes = await query(
-    `SELECT code, customer_name, table_id, slot_id, reservation_date, guests, status
+    `SELECT code, customer_name, table_id, slot_id, reservation_date, guests, status, created_at
      FROM reservations
      WHERE ${condition}
      ORDER BY reservation_date ${orderDir}, ${SLOT_ORDER_SQL} ${orderDir}, code ${orderDir}
@@ -310,7 +351,7 @@ export async function listMyReservations(userId, { status = 'upcoming', page = 1
   )
 
   return {
-    items: rowsRes.rows.map(toReservationItem),
+    items: rowsRes.rows.map((r) => ({ ...toReservationItem(r), created_at: r.created_at })),
     page,
     page_size: pageSize,
     total,
@@ -319,7 +360,7 @@ export async function listMyReservations(userId, { status = 'upcoming', page = 1
 }
 
 export async function lookupReservation(ip, { code, phone4 }) {
-  checkLookupRateLimit(ip)
+  checkLookupRateLimit(ip, code)
   await reconcileReservationsAndTables()
 
   const res = await query(
@@ -330,7 +371,7 @@ export async function lookupReservation(ip, { code, phone4 }) {
   )
 
   if (res.rowCount === 0) {
-    recordLookupFailure(ip)
+    recordLookupFailure(ip, code)
     throw new AppError(
       404,
       'TICKET_NOT_FOUND',
@@ -338,7 +379,6 @@ export async function lookupReservation(ip, { code, phone4 }) {
     )
   }
 
-  clearLookupFailure(ip)
   return toReservationItem(res.rows[0])
 }
 

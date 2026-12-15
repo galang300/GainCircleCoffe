@@ -2,7 +2,7 @@ import app from './app.js'
 import { assertProductionEnv, env } from './config/env.js'
 import { pool } from './db/pool.js'
 import { startTelegramBot } from './integrations/telegram.js'
-import { reconcileReservationsAndTables } from './modules/reservations/reconcile.service.js'
+import { pruneExpiredAuthData, reconcileReservationsAndTables } from './modules/reservations/reconcile.service.js'
 
 const RECONCILE_INTERVAL_MS = 30_000
 
@@ -24,8 +24,15 @@ const reconcileTimer = setInterval(() => {
   )
 }, RECONCILE_INTERVAL_MS)
 
+const pruneTimer = setInterval(
+  () => pruneExpiredAuthData().catch((err) => console.error('[prune] error:', err.message)),
+  60 * 60_000,
+)
+pruneTimer.unref()
+
 const shutdown = async () => {
   console.log('[backend] shutting down...')
+  setTimeout(() => process.exit(1), 10_000).unref() // paksa keluar bila koneksi (mis. SSE) tidak mau menutup
   clearInterval(reconcileTimer)
   stopTelegram()
   server.close(async () => {

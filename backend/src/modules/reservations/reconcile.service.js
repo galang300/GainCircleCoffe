@@ -1,5 +1,5 @@
 import { HOLD_MINUTES, SLOTS } from '../../config/constants.js'
-import { withTransaction } from '../../db/pool.js'
+import { query, withTransaction } from '../../db/pool.js'
 import { broadcastTablesUpdated } from '../../utils/realtime.js'
 import { currentSlotId, nowWIB } from '../../utils/time.js'
 
@@ -144,4 +144,11 @@ export async function reconcileReservationsAndTables(now = nowWIB()) {
   }
 
   return changed
+}
+
+/** Hapus data sementara yang sudah tidak berguna (kode OTP > 1 hari, token logout yang sudah kedaluwarsa). */
+export async function pruneExpiredAuthData() {
+  const otp = await query("DELETE FROM otp_codes WHERE created_at < NOW() - INTERVAL '1 day'")
+  const jwt = await query('DELETE FROM revoked_tokens WHERE expires_at < NOW()')
+  return { otp: otp.rowCount, revoked: jwt.rowCount }
 }

@@ -11,7 +11,7 @@ export const staffReservationsQuerySchema = Joi.object({
     .valid(...RES_STATUSES, '')
     .optional(),
   q: Joi.string().trim().max(100).allow('').optional(),
-  page: Joi.number().integer().min(1).default(1),
+  page: Joi.number().integer().min(1).max(100000).default(1),
   page_size: Joi.number().integer().min(1).max(100).default(9),
 })
 

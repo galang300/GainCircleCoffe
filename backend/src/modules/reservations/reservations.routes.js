@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import { requireAuth, requireRole } from '../../middleware/auth.js'
 import { validate } from '../../middleware/validate.js'
-import { asyncHandler, ok } from '../../utils/errors.js'
+import { AppError, asyncHandler, ok } from '../../utils/errors.js'
 import { subscribeTableEvents } from '../../utils/realtime.js'
 import {
   availabilityQuerySchema,
@@ -11,6 +11,8 @@ import {
   reservationCodeParamsSchema,
 } from './reservations.schema.js'
 import * as resService from './reservations.service.js'
+
+const IDEMPOTENCY_KEY_RE = /^[A-Za-z0-9_\-:.]{1,128}$/
 
 const router = Router()
 
@@ -40,6 +42,11 @@ router.post(
   validate(createReservationSchema),
   asyncHandler(async (req, res) => {
     const idemKey = req.get('Idempotency-Key') || null
+    if (idemKey !== null && !IDEMPOTENCY_KEY_RE.test(idemKey)) {
+      throw new AppError(422, 'VALIDATION', 'Idempotency-Key tidak valid (1–128 karakter: huruf, angka, - _ : .).', {
+        fields: { 'Idempotency-Key': 'Format tidak valid' },
+      })
+    }
     const data = await resService.createReservation(req.user, req.body, idemKey)
     return ok(res, data, 201)
   }),
