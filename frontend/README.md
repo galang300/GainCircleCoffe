@@ -1,6 +1,6 @@
 # Gain Circle · Frontend Reservasi Meja & Dashboard Arus Kas
 
-Frontend web untuk **Gain Circle Coffee** (Jl. Pacar No. 2, Surabaya), Capstone A26-CS264.
+Frontend web untuk **Gain Circle Coffee** (Jl. Bratang Wetan No. 12, Surabaya), Capstone A26-CS264.
 Dua sisi dalam satu aplikasi React:
 
 - **Pelanggan:** beranda, masuk/daftar + OTP, pilih meja di denah, e-ticket (QR, cetak, PDF), tiket saya, cek tiket.
@@ -54,8 +54,8 @@ Beberapa perilaku yang sengaja bisa dipicu di mode contoh:
 | `npm run dev` | Server pengembangan |
 | `npm run build` / `npm run preview` | Build produksi / pratinjau |
 | `npm run lint` | ESLint, nol peringatan diizinkan |
-| `npm test` | Vitest: unit, skema form, komponen, dan backend tiruan lewat MSW (45 tes) |
-| `npm run test:e2e` | Playwright: 5 skenario kritis di desktop dan ponsel (butuh `npx playwright install chromium`) |
+| `npm test` | Vitest: unit, skema form, komponen, dan backend tiruan lewat MSW (54 tes) |
+| `npm run test:e2e` | Playwright: 6 skenario kritis di desktop dan ponsel (12 tes; butuh `npx playwright install chromium`) |
 
 ## Konfigurasi (`.env`)
 

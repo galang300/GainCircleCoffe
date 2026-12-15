@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from './AuthContext'
+import { Arrow } from '../components/brand/motion'
 import Logo from '../components/brand/Logo'
 import Button from '../components/ui/Button'
 import { DataBadge } from '../components/ui/Feedback'
@@ -60,7 +61,7 @@ function UserMenu({ onNavigate }) {
       {open && (
         <div
           role="menu"
-          className="absolute right-0 top-[60px] z-50 w-44 border-2 border-ink bg-card shadow-cardsm"
+          className="absolute right-0 top-[60px] z-50 w-44 border-2 border-ink bg-card text-ink shadow-cardsm menu-in"
         >
           <Link
             role="menuitem"
@@ -69,6 +70,14 @@ function UserMenu({ onNavigate }) {
             className="label-caps block border-b-2 border-ink px-4 py-3 hover:bg-neon/40"
           >
             Tiket saya
+          </Link>
+          <Link
+            role="menuitem"
+            to="/profil"
+            onClick={() => setOpen(false)}
+            className="label-caps block border-b-2 border-ink px-4 py-3 hover:bg-neon/40"
+          >
+            Edit profil
           </Link>
           <button
             role="menuitem"
@@ -89,12 +98,27 @@ export function Navbar() {
   const [open, setOpen] = useState(false)
   const { pathname, hash } = useLocation()
   const online = useOnline()
+  // Sorotan menu mengikuti posisi scroll di Beranda (hanya tampilan).
+  const [seen, setSeen] = useState('')
+  useEffect(() => {
+    if (pathname !== '/') return undefined
+    const spy = () => {
+      const passed = LINKS.filter((l) => {
+        const el = l.hash && document.getElementById(l.hash)
+        return el && el.getBoundingClientRect().top < window.innerHeight * 0.4
+      })
+      setSeen(passed.at(-1)?.hash || '')
+    }
+    spy()
+    window.addEventListener('scroll', spy, { passive: true })
+    return () => window.removeEventListener('scroll', spy)
+  }, [pathname])
   useEffect(() => setOpen(false), [pathname, hash])
   const active = (l) =>
     l.hash
-      ? pathname === '/' && hash === `#${l.hash}`
+      ? pathname === '/' && seen === l.hash
       : l.end
-        ? pathname === '/' && !hash
+        ? pathname === '/' && !seen
         : pathname.startsWith(l.to)
   return (
     <header className="no-print sticky top-0 z-40 bg-ink text-cream">
@@ -113,7 +137,7 @@ export function Navbar() {
               key={l.label}
               to={l.to}
               className={cx(
-                'label-caps flex items-center border-l-2 border-[#3a3330] px-6 text-[13px] hover:text-neon',
+                'nav-line label-caps flex items-center border-l-2 border-[#3a3330] px-6 text-[13px] hover:text-neon',
                 active(l) ? 'text-neon' : 'text-cream',
               )}
               aria-current={active(l) ? 'page' : undefined}
@@ -175,6 +199,9 @@ export function Navbar() {
               <Link to="/tiket-saya" className="label-caps block border-b border-[#3a3330] px-5 py-4 text-sm">
                 Tiket saya ({firstName(user.name)})
               </Link>
+              <Link to="/profil" className="label-caps block border-b border-[#3a3330] px-5 py-4 text-sm">
+                Edit profil
+              </Link>
               <LogoutRow onDone={() => setOpen(false)} />
             </>
           ) : (
@@ -223,7 +250,7 @@ export function FooterFull() {
           <p className="mt-4 text-sm">
             {ADDRESS}
             <br />
-            Buka setiap hari {OPEN_TEXT}
+            Tiap hari, {OPEN_TEXT}
           </p>
         </div>
         <div>
@@ -256,7 +283,8 @@ export function FooterFull() {
             </li>
             <li>
               <a className="hover:text-neon" href={ENV.mainSite} target="_blank" rel="noopener noreferrer">
-                Website utama ↗
+                Website utama
+                <Arrow />
               </a>
             </li>
             <li>
@@ -282,7 +310,8 @@ function FooterBar() {
           target="_blank"
           rel="noopener noreferrer"
         >
-          Website utama ↗
+          Website utama
+          <Arrow />
         </a>
         <Link className="underline decoration-1 underline-offset-4 hover:text-neon" to="/#faq">
           Aturan reservasi

@@ -55,6 +55,19 @@ test('akses: pelanggan tanpa login diarahkan ke masuk; staf ditolak dari halaman
   await expect(page.getByRole('heading', { name: 'Akses ditolak' })).toBeVisible()
 })
 
+test('pelanggan: edit profil menyimpan nama dan menolak sandi lama yang salah', async ({ page }) => {
+  await loginCustomer(page)
+  await page.goto('/profil')
+  await page.getByLabel('Nama lengkap').fill('Raka Uji')
+  await page.getByRole('button', { name: 'Simpan perubahan' }).click()
+  await expect(page.getByText('Profil diperbarui')).toBeVisible()
+  await page.getByLabel('Kata sandi saat ini').fill('bukan-sandi-saya')
+  await page.getByLabel('Kata sandi baru', { exact: false }).first().fill('sandiBaru12345')
+  await page.getByLabel('Ulangi kata sandi baru').fill('sandiBaru12345')
+  await page.getByRole('button', { name: 'Ganti kata sandi' }).click()
+  await expect(page.getByText('Kata sandi saat ini salah')).toBeVisible()
+})
+
 test('owner: status kas tampil dan asisten menjawab dari data', async ({ page }) => {
   await loginStaff(page, 'owner@gaincircle.id', 'owner12345')
   await expect(page.getByLabel('Status kas')).toContainText(/Sehat|Waspada|Kritis/)
@@ -64,7 +77,7 @@ test('owner: status kas tampil dan asisten menjawab dari data', async ({ page })
 })
 
 test('tidak ada overflow horizontal di halaman utama', async ({ page }) => {
-  for (const p of ['/', '/masuk', '/cek-tiket']) {
+  for (const p of ['/', '/masuk', '/cek-tiket', '/daftar']) {
     await page.goto(p)
     await page.waitForLoadState('networkidle')
     const [sw, iw] = await page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth])

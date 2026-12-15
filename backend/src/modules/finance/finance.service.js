@@ -2,7 +2,7 @@ import { Readable } from 'node:stream'
 import Papa from 'papaparse'
 import readXlsxFile from 'read-excel-file/node'
 import { CATEGORIES } from '../../config/constants.js'
-import { query, withTransaction } from '../../db/pool.js'
+import { query } from '../../db/pool.js'
 import { AppError } from '../../utils/errors.js'
 import { cashStatus } from '../../utils/format.js'
 import { isValidDate, todayWIB } from '../../utils/time.js'
@@ -147,6 +147,46 @@ export async function upsertDailySale({ date, revenue }, userId, source = 'Manua
   return res.rows[0]
 }
 
+export const IMPORT_MAX_ROWS = 3700 // ±10 tahun data harian
+export const IMPORT_MIN_DATE = '2020-01-01'
+export const IMPORT_MAX_REVENUE = 100_000_000_000 // Rp100 miliar per hari: di atas ini pasti salah ketik
+const IMPORT_MAX_ERRORS_SHOWN = 100
+
+/**
+ * Baca nominal rupiah dari sel CSV/XLSX secara KETAT. Mengembalikan angka, atau NaN bila ragu.
+ * Lebih baik menolak baris (dan memberi tahu pengguna) daripada menyimpan angka yang diam-diam salah.
+ *   "1.500.000" -> 1500000   "Rp 1.500.000" -> 1500000   "1500000,50" -> 1500000.5   "1.5e6" -> 1500000
+ *   "1,500,000" -> 1500000   "12abc" -> NaN              "-5" -> NaN                  "1e30" -> NaN (di luar batas)
+ */
+export function parseRupiah(raw) {
+  if (typeof raw === 'number') return Number.isFinite(raw) ? raw : NaN
+  let t = String(raw ?? '').trim().replace(/^rp\.?\s*/i, '').replace(/\s+/g, '')
+  if (t === '') return NaN
+  if (/^\d+(\.\d+)?e\+?\d+$/i.test(t)) return Number(t) // notasi ilmiah hasil ekspor spreadsheet
+  if (!/^[\d.,]+$/.test(t)) return NaN
+  const dots = (t.match(/\./g) || []).length
+  const commas = (t.match(/,/g) || []).length
+  if (dots > 0 && commas > 0) {
+    const lastDot = t.lastIndexOf('.')
+    const lastComma = t.lastIndexOf(',')
+    const dec = lastDot > lastComma ? '.' : ','
+    const thou = dec === '.' ? ',' : '.'
+    if ((t.match(new RegExp(`\\${thou}`, 'g')) || []).length < 1) return NaN
+    t = t.split(thou).join('').replace(dec, '.')
+  } else if (dots > 1) {
+    if (!/^\d{1,3}(\.\d{3})+$/.test(t)) return NaN
+    t = t.replace(/\./g, '')
+  } else if (commas > 1) {
+    if (!/^\d{1,3}(,\d{3})+$/.test(t)) return NaN
+    t = t.replace(/,/g, '')
+  } else if (dots === 1) {
+    if (/^\d{1,3}\.\d{3}$/.test(t)) t = t.replace('.', '') // "1.500" = seribu lima ratus (format Indonesia)
+  } else if (commas === 1) {
+    t = t.replace(',', '.') // koma = desimal (format Indonesia)
+  }
+  return /^\d+(\.\d+)?$/.test(t) ? Number(t) : NaN
+}
+
 async function parseSalesFile(file) {
   if (!file) {
     throw new AppError(422, 'FILE_INVALID', 'File tidak ditemukan.')
@@ -174,6 +214,14 @@ async function parseSalesFile(file) {
     throw new AppError(422, 'FILE_INVALID', 'File tidak bisa dibaca. Pastikan formatnya benar.')
   }
 
+  if (rows.length > IMPORT_MAX_ROWS) {
+    throw new AppError(
+      422,
+      'FILE_INVALID',
+      `File terlalu panjang (${rows.length} baris). Maksimal ${IMPORT_MAX_ROWS} baris per impor.`,
+    )
+  }
+
   const sample = rows[0] || {}
   const dk = ['tanggal', 'date'].find((k) => k in sample)
   const vk = ['total_omzet', 'omzet', 'revenue'].find((k) => k in sample)
@@ -196,17 +244,15 @@ async function parseSalesFile(file) {
     d = String(d ?? '').trim()
 
     const raw = r[vk]
-    const text = String(raw ?? '')
-      .replace(/[^\d.,-]/g, '')
-      .replace(/\.(?=\d{3}\b)/g, '')
-      .replace(',', '.')
-    const value = typeof raw === 'number' ? raw : text === '' ? NaN : Number(text)
+    const value = parseRupiah(raw)
 
     const bad = (reason) => errors.push({ row, date: d, value: raw ?? '', reason })
     if (!isValidDate(d)) return bad('Format tanggal salah (gunakan YYYY-MM-DD)')
     if (d > today) return bad('Tanggal di masa depan')
+    if (d < IMPORT_MIN_DATE) return bad(`Tanggal terlalu lama (sebelum ${IMPORT_MIN_DATE})`)
     if (!Number.isFinite(value)) return bad('Nilai omzet bukan angka')
-    if (value <= 0) return bad('Nilai omzet harus lebih dari 0')
+    if (Math.round(value) <= 0) return bad('Nilai omzet harus lebih dari 0')
+    if (value > IMPORT_MAX_REVENUE) return bad('Nilai omzet tidak masuk akal (terlalu besar)')
     if (seen.has(d)) return bad('Tanggal ganda di dalam file')
 
     seen.add(d)
@@ -221,7 +267,8 @@ export async function previewSalesImport(file) {
   return {
     valid: valid.length,
     overwrite: valid.filter((v) => v.overwrite).length,
-    errors,
+    errors: errors.slice(0, IMPORT_MAX_ERRORS_SHOWN),
+    errors_total: errors.length,
     rows: valid,
   }
 }
@@ -229,20 +276,20 @@ export async function previewSalesImport(file) {
 export async function commitSalesImport(file, userId) {
   const { valid, errors } = await parseSalesFile(file)
 
-  await withTransaction(async (client) => {
-    for (const row of valid) {
-      await client.query(
-        `INSERT INTO daily_sales (sale_date, revenue, source, updated_by)
-         VALUES ($1, $2, 'Impor', $3)
-         ON CONFLICT (sale_date) DO UPDATE SET
-           revenue = EXCLUDED.revenue,
-           source = 'Impor',
-           updated_by = EXCLUDED.updated_by,
-           updated_at = NOW()`,
-        [row.date, row.value, userId],
-      )
-    }
-  })
+  if (valid.length > 0) {
+    // Satu perintah massal (unnest) alih-alih ribuan INSERT satu per satu
+    await query(
+      `INSERT INTO daily_sales (sale_date, revenue, source, updated_by)
+       SELECT t.d, t.r, 'Impor', $3
+       FROM unnest($1::date[], $2::bigint[]) AS t(d, r)
+       ON CONFLICT (sale_date) DO UPDATE SET
+         revenue = EXCLUDED.revenue,
+         source = 'Impor',
+         updated_by = EXCLUDED.updated_by,
+         updated_at = NOW()`,
+      [valid.map((v) => v.date), valid.map((v) => v.value), userId],
+    )
+  }
 
   return {
     imported: valid.length,

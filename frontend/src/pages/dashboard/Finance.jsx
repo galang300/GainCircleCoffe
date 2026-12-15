@@ -243,7 +243,7 @@ export function Pengeluaran() {
   return (
     <div>
       <FinanceTabs />
-      <div className="grid gap-6 xl:grid-cols-[1fr_1.1fr]">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1fr_1.1fr] [&>*]:min-w-0">
         <Card title="Catat pengeluaran">
           <form onSubmit={submit} noValidate className="space-y-5" aria-label="Catat pengeluaran">
             <TextField
@@ -424,7 +424,7 @@ export function Pemasukan() {
   return (
     <div>
       <FinanceTabs />
-      <div className="grid gap-6 xl:grid-cols-[1fr_1.3fr]">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1fr_1.3fr] [&>*]:min-w-0">
         <Card title="Catat omzet harian">
           <form onSubmit={submit} noValidate className="space-y-5" aria-label="Catat omzet harian">
             <TextField

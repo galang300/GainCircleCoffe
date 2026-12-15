@@ -174,7 +174,7 @@ export default function ReservasiData() {
           className="h-fit border-2 border-ink bg-white shadow-card lg:sticky lg:top-20"
           aria-label="Ringkasan reservasi"
         >
-          <div className="flex items-center justify-between border-b-2 border-ink bg-orange px-4 py-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-ink bg-orange px-4 py-2.5">
             <h2 className="text-2xl">Ringkasan</h2>
             <Pill bg="#75F237">Gratis · tanpa pembayaran</Pill>
           </div>

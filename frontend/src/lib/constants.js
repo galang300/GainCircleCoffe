@@ -7,14 +7,14 @@ export const ENV = {
   instagram: import.meta.env.VITE_INSTAGRAM_URL || 'https://www.instagram.com/gain.circle/',
   maps:
     import.meta.env.VITE_MAPS_URL ||
-    'https://www.google.com/maps/search/?api=1&query=Gain+Circle+Coffee+Jl.+Pacar+No.+2+Surabaya',
+    'https://www.google.com/maps/search/?api=1&query=Gain+Circle+Coffee+Jl.+Bratang+Wetan+No.+12+Surabaya',
 }
 
 export const TZ = 'Asia/Jakarta'
-export const OPEN_TEXT = '07.00 – 00.00 WIB'
+export const OPEN_TEXT = '07.00 sampai 00.00'
 export const HOLD_MINUTES = 15 // meja ditahan 15 menit dari awal slot, lalu no-show
 export const MAX_GUESTS = 8
-export const ADDRESS = 'Jl. Pacar No. 2, Surabaya'
+export const ADDRESS = 'Jl. Bratang Wetan No. 12, Surabaya'
 
 /** 9 slot, 2 jam per sesi, buka 07.00–00.00 (keputusan final #1). */
 export const SLOTS = [

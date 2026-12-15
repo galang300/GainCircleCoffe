@@ -6,7 +6,7 @@ export default {
       colors: {
         orange: '#CA5C34', ink: '#171210', cream: '#F2EDDE', neon: '#75F237', blue: '#2649D2',
         yellow: '#FDD923', pink: '#FC2685', card: '#F8F3ED', beige: '#E9DFCE', rust: '#9B3A22',
-        line: '#D5CAB4', muted: '#6E655C', danger: '#E01E78',
+        line: '#D5CAB4', muted: '#51483F', danger: '#E01E78',
       },
       fontFamily: {
         display: ['Anton', 'Archivo Narrow', 'Impact', 'sans-serif'],
@@ -23,7 +23,7 @@ export default {
         shimmer: { '100%': { transform: 'translateX(100%)' } },
         pop: { '0%': { transform: 'translateY(8px)', opacity: 0 }, '100%': { transform: 'none', opacity: 1 } },
       },
-      animation: { pop: 'pop .18s ease-out' },
+      animation: { pop: 'pop .42s cubic-bezier(.34,1.5,.64,1)' },
     },
   },
   plugins: [],

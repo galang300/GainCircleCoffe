@@ -50,6 +50,18 @@ export async function runSeed(db = pool) {
     )
   }
 
+  // Akun demo memakai kata sandi yang TERTULIS DI REPO PUBLIK. Di production, akun ini hanya dibuat bila
+  // diminta eksplisit (SEED_DEMO_USERS=true), dan setelahnya wajib diganti: npm run user:set-password
+  const isProd = (process.env.NODE_ENV || '') === 'production'
+  const withUsers = !isProd || process.env.SEED_DEMO_USERS === 'true'
+  if (!withUsers) {
+    console.log('[seed] production: 10 meja siap. Akun demo dilewati (set SEED_DEMO_USERS=true bila memang diperlukan).')
+    return
+  }
+  if (isProd) {
+    console.warn('[seed] PERINGATAN: akun demo dibuat di production. Ganti kata sandinya sekarang: npm run user:set-password')
+  }
+
   for (const u of SEED_USERS) {
     const hash = await bcrypt.hash(u.password, 10)
     await db.query(

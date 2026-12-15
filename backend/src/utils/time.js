@@ -57,3 +57,12 @@ export function canMarkNoShow(reservation, now = nowWIB()) {
   if (!slot) return false
   return now.minutes >= slot.start * 60 + HOLD_MINUTES
 }
+
+// Check-in hanya sah pada HARI reservasi dan sebelum slot-nya berakhir (datang lebih awal di hari yang sama diizinkan,
+// keputusan staf di lapangan). Mencegah tiket tanggal lain / slot yang sudah lewat ditandai "hadir".
+export function canCheckIn(reservation, now = nowWIB()) {
+  const date = reservation.reservation_date || reservation.date
+  const slot = slotById(reservation.slot_id || reservation.slot)
+  if (!slot || date !== now.date) return false
+  return now.minutes < slot.end * 60
+}

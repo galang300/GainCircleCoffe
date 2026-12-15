@@ -2,6 +2,8 @@ import Joi from 'joi'
 import { CATEGORIES } from '../../config/constants.js'
 import { isValidDate, todayWIB } from '../../utils/time.js'
 
+const MAX_AMOUNT = 100_000_000_000 // Rp100 miliar
+
 const pastOrTodayDate = Joi.string()
   .required()
   .custom((val, helpers) => {
@@ -20,7 +22,7 @@ export const expensesQuerySchema = Joi.object({
   category: Joi.string()
     .valid(...CATEGORIES, '')
     .optional(),
-  page: Joi.number().integer().min(1).default(1),
+  page: Joi.number().integer().min(1).max(100000).default(1),
   page_size: Joi.number().integer().min(1).max(100).default(6),
 })
 
@@ -33,10 +35,12 @@ export const expenseBodySchema = Joi.object({
       'any.required': 'Kategori wajib dipilih',
       'any.only': 'Kategori wajib dipilih',
     }),
-  amount: Joi.number().positive().required().messages({
+  amount: Joi.number().min(1).max(MAX_AMOUNT).required().messages({
     'any.required': 'Nominal wajib diisi',
-    'number.base': 'Nominal harus lebih dari 0',
-    'number.positive': 'Nominal harus lebih dari 0',
+    'number.base': 'Nominal harus berupa angka',
+    'number.min': 'Nominal minimal Rp1',
+    'number.max': 'Nominal terlalu besar',
+    'number.unsafe': 'Nominal terlalu besar',
   }),
   note: Joi.string().trim().max(120).allow('', null).optional().messages({
     'string.max': 'Catatan maks. 120 karakter',
@@ -49,18 +53,21 @@ export const salesQuerySchema = Joi.object({
 
 export const salesBodySchema = Joi.object({
   date: pastOrTodayDate,
-  revenue: Joi.number().positive().required().messages({
+  revenue: Joi.number().min(1).max(MAX_AMOUNT).required().messages({
     'any.required': 'Nominal wajib diisi',
-    'number.base': 'Nominal harus lebih dari 0',
-    'number.positive': 'Nominal harus lebih dari 0',
+    'number.base': 'Nominal harus berupa angka',
+    'number.min': 'Nominal minimal Rp1',
+    'number.max': 'Nominal terlalu besar',
+    'number.unsafe': 'Nominal terlalu besar',
   }),
 })
 
 export const expenseIdParamsSchema = Joi.object({
-  id: Joi.number().integer().positive().required().messages({
+  id: Joi.number().integer().positive().max(Number.MAX_SAFE_INTEGER).required().messages({
     'number.base': 'ID catatan tidak valid.',
     'number.integer': 'ID catatan tidak valid.',
     'number.positive': 'ID catatan tidak valid.',
+    'number.max': 'ID catatan tidak valid.',
     'any.required': 'ID catatan wajib diisi.',
   }),
 })

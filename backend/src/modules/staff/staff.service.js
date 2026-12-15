@@ -3,7 +3,7 @@ import { query, withTransaction } from '../../db/pool.js'
 import { AppError } from '../../utils/errors.js'
 import { firstName } from '../../utils/format.js'
 import { broadcastTablesUpdated } from '../../utils/realtime.js'
-import { addDays, canMarkNoShow, currentSlotId, todayWIB } from '../../utils/time.js'
+import { addDays, canCheckIn, canMarkNoShow, currentSlotId, todayWIB } from '../../utils/time.js'
 import { reconcileReservationsAndTables } from '../reservations/reconcile.service.js'
 import { toReservationItem } from '../reservations/reservations.service.js'
 
@@ -37,8 +37,8 @@ export async function listStaffReservations({ date, status, q, page = 1, page_si
   }
 
   if (q) {
-    params.push(`%${q.toLowerCase()}%`)
-    where.push(`(LOWER(customer_name) LIKE $${params.length} OR LOWER(code) LIKE $${params.length})`)
+    params.push(`%${q.toLowerCase().replace(/[\\%_]/g, '\\$&')}%`)
+    where.push(`(LOWER(customer_name) LIKE $${params.length} ESCAPE '\\' OR LOWER(code) LIKE $${params.length} ESCAPE '\\')`)
   }
 
   const whereSql = where.join(' AND ')
@@ -186,6 +186,13 @@ export async function actOnReservation(code, { action, reason }, actor) {
           'Hanya reservasi berstatus Dikonfirmasi yang bisa check-in.',
         )
       }
+      if (!canCheckIn(r)) {
+        throw new AppError(
+          422,
+          'NOT_ALLOWED',
+          'Check-in hanya bisa dilakukan pada hari reservasi dan sebelum jam slot berakhir.',
+        )
+      }
       nextStatus = 'check_in'
       historyText = `Check-in oleh ${by}`
     } else if (action === 'no_show') {
@@ -252,7 +259,7 @@ export async function actOnReservation(code, { action, reason }, actor) {
     }
   })
 
-  broadcastTablesUpdated({ reason: `reservation_${action}`, code })
+  broadcastTablesUpdated({ reason: `reservation_${action}` })
   const { data } = await fetchFullReservation(code)
   return data
 }

@@ -20,6 +20,23 @@ export const registerSchema = z.object({
   agree: z.boolean().refine((v) => v, 'Setujui aturan reservasi untuk lanjut'),
 })
 
+export const profileSchema = z.object({
+  name: z.string().trim().min(2, 'Nama minimal 2 huruf'),
+  phone: z.string().refine((v) => !!normalizePhone(v), 'Format nomor HP tidak valid. Contoh: 0812xxxxxxxx'),
+})
+
+export const passwordChangeSchema = z
+  .object({
+    current_password: z.string().min(1, 'Kata sandi saat ini wajib diisi'),
+    new_password: z.string().min(8, 'Minimal 8 karakter'),
+    confirm: z.string().min(1, 'Ulangi kata sandi baru'),
+  })
+  .refine((v) => v.new_password === v.confirm, { path: ['confirm'], message: 'Kata sandi tidak sama' })
+  .refine((v) => v.new_password !== v.current_password, {
+    path: ['new_password'],
+    message: 'Kata sandi baru harus berbeda dari yang lama',
+  })
+
 export const ticketLookupSchema = z.object({
   code: z
     .string()

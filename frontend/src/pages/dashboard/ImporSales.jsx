@@ -31,6 +31,7 @@ export default function ImporSales() {
   const [file, setFile] = useState(null)
   const [fileErr, setFileErr] = useState('')
   const [prev, setPrev] = useState(null)
+  const errorTotal = prev ? (prev.errors_total ?? prev.errors.length) : 0
   const [done, setDone] = useState(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
@@ -119,7 +120,7 @@ export default function ImporSales() {
               {[
                 ['Baris valid', prev.valid, 'bg-neon'],
                 ['Akan ditimpa', prev.overwrite, 'bg-yellow'],
-                ['Error', prev.errors.length, prev.errors.length ? 'bg-pink' : 'bg-card'],
+                ['Error', errorTotal, errorTotal ? 'bg-pink' : 'bg-card'],
               ].map(([k, n, bg]) => (
                 <div key={k} className={cx('border-2 border-ink p-3', bg)}>
                   <p className="font-display text-5xl leading-none">{number(n)}</p>
@@ -162,9 +163,9 @@ export default function ImporSales() {
                 )}
               </div>
             )}
-            {prev.errors.length > 0 && (
+            {errorTotal > 0 && (
               <div className="mt-5 border-2 border-ink bg-pink/15 p-4" role="alert">
-                <p className="font-extrabold">{prev.errors.length} baris bermasalah, tidak akan diimpor:</p>
+                <p className="font-extrabold">{errorTotal} baris bermasalah, tidak akan diimpor:</p>
                 <ul className="mt-2 space-y-1 text-sm">
                   {prev.errors.slice(0, 5).map((e) => (
                     <li key={e.row}>

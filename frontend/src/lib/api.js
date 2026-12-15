@@ -12,6 +12,8 @@ export const authApi = {
   staffVerifyOtp: (b) => http.post('/staff/auth/otp/verify', b, noRedirect),
   logout: () => http.post('/auth/logout', null, noRedirect),
   me: () => http.get('/auth/me'),
+  updateProfile: (b) => http.patch('/auth/me', b),
+  changePassword: (b) => http.post('/auth/change-password', b, noRedirect),
 }
 
 export const reservationApi = {

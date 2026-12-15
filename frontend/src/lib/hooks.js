@@ -74,7 +74,7 @@ export function useOnline() {
 
 export function useDocTitle(title) {
   useEffect(() => {
-    document.title = title ? `${title} · Gain Circle` : 'Gain Circle · Reservasi Meja'
+    document.title = title ? `${title} · Coffee Circle` : 'Reservasi · Coffee Circle'
   }, [title])
 }
 export function useMedia(q) {

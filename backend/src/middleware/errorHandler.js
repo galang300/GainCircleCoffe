@@ -23,6 +23,19 @@ export function errorHandler(err, _req, res, _next) {
     return res.status(err.status).json({ success: false, error: errorBody })
   }
 
+  if (err?.type === 'entity.parse.failed') {
+    return res.status(400).json({
+      success: false,
+      error: { code: 'BAD_JSON', message: 'Format data tidak valid.' },
+    })
+  }
+  if (err?.type === 'entity.too.large') {
+    return res.status(413).json({
+      success: false,
+      error: { code: 'PAYLOAD_TOO_LARGE', message: 'Data yang dikirim terlalu besar.' },
+    })
+  }
+
   if (err?.name === 'MulterError') {
     const msg =
       err.code === 'LIMIT_FILE_SIZE'

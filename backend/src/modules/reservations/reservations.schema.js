@@ -55,7 +55,7 @@ export const createReservationSchema = Joi.object({
 
 export const myReservationsQuerySchema = Joi.object({
   status: Joi.string().valid('upcoming', 'history').default('upcoming'),
-  page: Joi.number().integer().min(1).default(1),
+  page: Joi.number().integer().min(1).max(100000).default(1),
 })
 
 export const lookupQuerySchema = Joi.object({

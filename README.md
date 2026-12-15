@@ -1,7 +1,9 @@
 # Gain Circle Coffee
 
-Sistem reservasi meja online dan dashboard kesehatan arus kas untuk **Gain Circle Coffee** (Jl. Pacar No. 2, Surabaya).
+Sistem reservasi meja online dan dashboard kesehatan arus kas untuk **Gain Circle Coffee** (Jl. Bratang Wetan No. 12, Surabaya; buka 07.00 sampai 00.00 WIB).
 Proyek Capstone A26-CS264.
+
+[![Frontend CI](https://github.com/galang300/GainCircleCoffe/actions/workflows/frontend.yml/badge.svg)](https://github.com/galang300/GainCircleCoffe/actions/workflows/frontend.yml) [![Backend CI](https://github.com/galang300/GainCircleCoffe/actions/workflows/backend.yml/badge.svg)](https://github.com/galang300/GainCircleCoffe/actions/workflows/backend.yml)
 
 Pelanggan memilih tanggal, jam, dan meja di denah lalu mendapat e-ticket. Staf mengelola reservasi dan status meja.
 Owner memantau kesehatan arus kas (Sehat / Waspada / Kritis) dan bertanya ke asisten AI.

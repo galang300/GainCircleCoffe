@@ -1,6 +1,8 @@
 import { cashStatus, formatAmountInput, parseAmount, validateSalesFile } from '../validators'
 import {
   expenseSchema,
+  passwordChangeSchema,
+  profileSchema,
   loginSchema,
   otpSchema,
   registerSchema,
@@ -85,5 +87,21 @@ describe('helper nominal dan status kas', () => {
     expect(validateSalesFile(f('a.csv', 3 * 1024 * 1024))).toMatch(/2 MB/)
     expect(validateSalesFile(f('a.csv', 0))).toMatch(/kosong/i)
     expect(validateSalesFile(null)).not.toBe('')
+  })
+})
+
+describe('skema profil', () => {
+  it('nama min. 2 huruf dan HP valid', () => {
+    expect(profileSchema.safeParse({ name: 'Raka', phone: '0812 3456 7890' }).success).toBe(true)
+    expect(msgs(profileSchema.safeParse({ name: 'R', phone: 'abc' }))).toHaveLength(2)
+  })
+  it('ganti sandi: baru min. 8, harus sama dengan ulangi, dan berbeda dari yang lama', () => {
+    const ok = { current_password: 'lama12345', new_password: 'baru12345', confirm: 'baru12345' }
+    expect(passwordChangeSchema.safeParse(ok).success).toBe(true)
+    expect(msgs(passwordChangeSchema.safeParse({ ...ok, new_password: 'pendek', confirm: 'pendek' }))).toContain('Minimal 8 karakter')
+    expect(msgs(passwordChangeSchema.safeParse({ ...ok, confirm: 'beda1234' }))).toContain('Kata sandi tidak sama')
+    expect(msgs(passwordChangeSchema.safeParse({ ...ok, new_password: 'lama12345', confirm: 'lama12345' }))).toContain(
+      'Kata sandi baru harus berbeda dari yang lama',
+    )
   })
 })

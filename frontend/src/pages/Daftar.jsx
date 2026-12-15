@@ -61,7 +61,7 @@ export default function Daftar() {
       eyebrow="Baru di sini?"
       title="Buat akun"
       intro="Cukup sekali. Data dipakai untuk mengisi form reservasi."
-      word="Sekali."
+      word="Daftar sekali."
       aside="Cukup nama, email, dan nomor WhatsApp."
     >
       <form onSubmit={onSubmit} noValidate className="space-y-5" aria-label="Daftar">

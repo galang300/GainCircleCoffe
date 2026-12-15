@@ -10,7 +10,7 @@ import Button from '../components/ui/Button'
 import { ErrorState, Skeleton } from '../components/ui/Feedback'
 import { StickerBooked, StickerCalendar } from '../components/brand/Stickers'
 import { ENV, SLOTS, slotById, MAX_GUESTS } from '../lib/constants'
-import { formatDateLong } from '../lib/format'
+import { formatDateLong, formatDateShort } from '../lib/format'
 import { currentSlot, isSlotPast } from '../lib/slots'
 import { useDocTitle } from '../lib/hooks'
 
@@ -136,7 +136,7 @@ export function PilihMeja() {
         title="Pilih meja"
         text={<>Pilih tanggal, jam, dan meja favoritmu. Status meja diperbarui real-time.</>}
       />
-      <div className="container-page mt-8 grid gap-6 lg:grid-cols-[340px_1fr]">
+      <div className="container-page mt-8 grid gap-6 pb-8 lg:grid-cols-[340px_1fr] [&>*]:min-w-0">
         <div className="space-y-5">
           <Calendar value={b.date} onChange={(d) => b.patch({ date: d, table: null })} />
           <SlotPicker
@@ -267,18 +267,26 @@ export function PilihMeja() {
         </section>
       </div>
 
-      <div className="sticky bottom-0 z-30 mt-10 border-t-[3px] border-cream bg-ink text-cream">
-        <div className="container-page flex items-center justify-between gap-4 py-3 md:py-5">
-          <div className="min-w-0">
+      <div className="sticky bottom-0 z-30 mt-6 border-t-[3px] border-cream bg-ink text-cream">
+        <div className="container-page flex items-center justify-between gap-3 py-3 md:gap-4 md:py-5">
+          <div className="min-w-0 flex-1">
             <p className="label-caps text-[10px] text-neon">Ringkasan</p>
-            <p className="truncate font-display text-2xl uppercase md:text-4xl">
+            <p className="font-display text-xl uppercase leading-tight sm:text-2xl md:text-4xl">
               {table ? `Meja ${table.id} · ${table.seats} kursi` : 'Pilih meja dulu'}
             </p>
-            <p className="truncate text-xs md:text-sm">
-              {formatDateLong(b.date)} · {slot.range} WIB · {b.guests} tamu
+            <p className="mt-0.5 text-xs leading-snug text-cream/90 md:text-sm">
+              <span className="sm:hidden">{formatDateShort(b.date)}</span>
+              <span className="hidden sm:inline">{formatDateLong(b.date)}</span>
+              {' · '}
+              {slot.range} WIB · {b.guests} tamu
             </p>
           </div>
-          <Button size="lg" disabled={!table} onClick={() => nav('/reservasi/data')}>
+          <Button
+            size="lg"
+            disabled={!table}
+            onClick={() => nav('/reservasi/data')}
+            className="shrink-0 whitespace-nowrap !px-4 sm:!px-7"
+          >
             Lanjut →
           </Button>
         </div>

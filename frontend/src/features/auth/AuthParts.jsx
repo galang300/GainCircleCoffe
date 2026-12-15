@@ -24,10 +24,10 @@ export function AuthSplit({ eyebrow, title, intro, word, aside, children }) {
         <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,560px)_1fr] lg:gap-12">
           <div className="border-2 border-ink bg-card p-5 shadow-card sm:p-8">{children}</div>
           <aside
-            className="relative hidden overflow-hidden border-2 border-ink bg-orange p-8 lg:block"
+            className="relative hidden flex-col justify-center overflow-hidden border-2 border-ink bg-orange p-8 lg:flex"
             aria-hidden="true"
           >
-            <p className="font-display text-[190px] uppercase leading-[.85] text-cream">{word}</p>
+            <p className="font-display text-[clamp(88px,10vw,160px)] uppercase leading-[.92] text-cream">{word}</p>
             <p className="mt-6 max-w-xs font-serif text-2xl font-bold text-ink">{aside}</p>
           </aside>
         </div>

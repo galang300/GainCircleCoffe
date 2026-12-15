@@ -59,7 +59,7 @@ export default function StatusMeja() {
   }
   const error = tables.error || st.error
   return (
-    <div className="grid gap-6 xl:grid-cols-[1fr_380px]">
+    <div className="grid gap-6 xl:grid-cols-[1fr_380px] [&>*]:min-w-0">
       <section aria-label="Denah status meja" className="border-2 border-ink bg-card shadow-card">
         <div className="flex items-center justify-between border-b-2 border-ink bg-orange px-4 py-2.5">
           <h2 className="text-2xl">Denah Gain Circle</h2>

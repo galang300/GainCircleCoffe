@@ -1,6 +1,5 @@
 import { RES_STATUS, slotById } from '../../lib/constants'
 import { formatDateShort } from '../../lib/format'
-import { ResStatus } from '../../components/ui/Pill'
 import QR from './qr'
 
 /** E-ticket kuning bergaris sobek. Dipakai di halaman tiket dan hasil Cek Tiket. */
@@ -35,7 +34,7 @@ export default function Ticket({ res, showQR = true, className = '' }) {
           </div>
           <div>
             <p className="label-caps text-[10px]">Jam</p>
-            <p className="font-display text-xl uppercase">{slot?.range} WIB</p>
+            <p className="whitespace-nowrap font-display text-lg uppercase sm:text-xl">{slot?.range} WIB</p>
           </div>
           <div>
             <p className="label-caps text-[10px]">Meja</p>
@@ -58,9 +57,6 @@ export default function Ticket({ res, showQR = true, className = '' }) {
         <div className="min-w-0">
           <p className="text-[13px] font-medium">Tunjukkan e-ticket ini ke kasir.</p>
           <p className="text-[13px] text-muted">Pesan menu langsung di kasir.</p>
-          <div className="mt-2 sm:hidden">
-            <ResStatus status={res.status} />
-          </div>
         </div>
         {showQR && <QR value={res.code} size={96} />}
       </div>
