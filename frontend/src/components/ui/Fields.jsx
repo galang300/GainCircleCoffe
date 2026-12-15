@@ -150,13 +150,15 @@ export function Stepper({ stepper = ['Pilih meja', 'Data pemesan', 'E-ticket'], 
             key={s}
             aria-current={on ? 'step' : undefined}
             className={cx(
-              'flex min-h-14 items-center gap-2 px-3 font-display text-lg uppercase md:gap-4 md:px-6 md:text-2xl',
+              'flex min-h-14 flex-col items-start justify-center gap-0.5 px-2.5 py-2 font-display text-[15px] uppercase leading-tight sm:flex-row sm:items-center sm:justify-start sm:gap-2 sm:px-4 sm:text-lg md:gap-4 md:px-6 md:text-2xl',
               on ? 'bg-neon' : done ? 'bg-ink text-cream' : 'bg-card text-muted',
               i < 2 && 'border-r-2 border-ink',
             )}
           >
-            <span className={cx(on ? 'text-ink' : done ? 'text-neon' : 'text-orange')}>0{i + 1}</span>
-            <span className="truncate">{s}</span>
+            <span className={cx('text-xs sm:text-inherit', on ? 'text-ink' : done ? 'text-neon' : 'text-orange')}>
+              0{i + 1}
+            </span>
+            <span>{s}</span>
           </li>
         )
       })}

@@ -105,3 +105,72 @@
 .print-only {
   display: none;
 }
+
+/* === gerak & hiasan seluruh website (tanpa mengubah bentuk kotak) === */
+#root :is(a, button, select, summary) {
+  transition: translate 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.3s, background-color 0.3s, color 0.3s, filter 0.3s;
+}
+#root main :is(a, button, select, summary):not([aria-expanded], [aria-label^='Buka lokasi'], :disabled):hover { translate: 0 -3px; filter: brightness(1.06); }
+#root main :is(a, button):not(:disabled):active { translate: 0 2px; }
+#root main article { transition: translate 0.4s cubic-bezier(0.34, 1.56, 0.64, 1), rotate 0.4s; }
+#root main article:hover { translate: 0 -8px; rotate: -1deg; }
+#root svg [role='button'] { transform-box: fill-box; transform-origin: center; transition: scale 0.3s cubic-bezier(0.34, 1.56, 0.64, 1); }
+#root svg [role='button']:not([aria-disabled='true']):hover { scale: 1.07; }
+.nav-line { position: relative; }
+.nav-line::after { content: ''; position: absolute; inset: auto 24px 10px; height: 3px; background: #75f237; transform: scaleX(0); transition: transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.nav-line[aria-current='page']::after, .nav-line:hover::after { transform: scaleX(1); }
+.magnet { transition: translate 0.5s cubic-bezier(0.34, 1.56, 0.64, 1), rotate 0.5s; }
+.floaty { animation: floaty 5s ease-in-out infinite; filter: drop-shadow(3px 5px 1px rgb(23 18 16 / 0.2)); }
+.magnet:hover .floaty { animation: wiggle 0.6s ease-in-out; }
+.arrow { display: inline-block; width: 0.75em; height: 0.75em; margin-left: 0.4em; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.live-dot { flex: none; margin-top: 4px; width: 13px; height: 13px; border-radius: 50%; border: 2px solid #171210; background: #e01e78; }
+.live-dot.is-open { background: #75f237; animation: live 1.6s infinite; }
+.faq-body { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows 0.45s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.45s; }
+.faq-body.open { grid-template-rows: 1fr; visibility: visible; }
+.faq-mark { transition: rotate 0.45s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.3s; }
+[aria-expanded='true'] > .faq-mark { rotate: 180deg; background-color: #75f237; }
+.pin-hop { animation: hop 2.4s ease-in-out infinite; }
+.pin-wave { animation: wave 2.4s ease-out infinite; }
+@keyframes floaty { 50% { transform: translateY(-7px) rotate(2deg); } }
+@keyframes wiggle { 30% { transform: rotate(-10deg); } 65% { transform: rotate(8deg); } }
+@keyframes live { 0% { box-shadow: 0 0 0 0 rgb(117 242 55 / 0.9); } 100% { box-shadow: 0 0 0 10px rgb(117 242 55 / 0); } }
+@keyframes hop { 0%, 60%, 100% { translate: 0 0; } 72% { translate: 0 -16px; } 84% { translate: 0 0; } 92% { translate: 0 -5px; } }
+@keyframes wave { from { scale: 0.4; opacity: 1; } to { scale: 2.6; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .floaty, .magnet:hover .floaty, .live-dot.is-open, .pin-hop, .pin-wave { animation: none; } }
+
+/* keterbacaan */
+body { font-weight: 500; }
+.font-serif { font-weight: 700; }
+#root :is(.text-\[10px\], .text-\[11px\]) { font-size: 12px; }
+
+/* denah: sorot kursi */
+#root svg [role='button'] :is(rect, circle) { transition: filter 0.25s, fill 0.3s, stroke-width 0.25s; }
+#root svg [role='button']:not([aria-disabled='true']):hover :is(rect, circle) { stroke-width: 5; filter: drop-shadow(0 5px 0 rgb(23 18 16 / 0.35)); }
+#root svg [role='button']:not([aria-disabled='true']):hover { scale: 1.1; }
+
+/* data muncul berurutan (Beranda punya animasi scroll sendiri) */
+html:not([data-beranda]) #root .container-page > *, #root main :is(li, tbody tr, form > div) { animation: rise 0.55s cubic-bezier(0.34, 1.4, 0.64, 1) backwards; }
+html:not([data-beranda]) #root .container-page > :nth-child(2), #root main :is(li, tbody tr):nth-child(2) { animation-delay: 0.07s; }
+html:not([data-beranda]) #root .container-page > :nth-child(3), #root main :is(li, tbody tr):nth-child(3) { animation-delay: 0.14s; }
+html:not([data-beranda]) #root .container-page > :nth-child(n + 4), #root main :is(li, tbody tr):nth-child(n + 4) { animation-delay: 0.2s; }
+#root main tbody tr { transition: background-color 0.25s; }
+#root main tbody tr:hover { background-color: rgb(117 242 55 / 0.14); }
+#root :is(input, select, textarea) { transition: box-shadow 0.25s, border-color 0.25s, background-color 0.25s; }
+#root :is(input, select, textarea):focus { box-shadow: 4px 4px 0 #171210; }
+.bubble-me { animation: from-right 0.45s cubic-bezier(0.34, 1.5, 0.64, 1) backwards; }
+.bubble-bot { animation: from-left 0.45s cubic-bezier(0.34, 1.5, 0.64, 1) backwards; }
+.menu-in { animation: rise 0.35s cubic-bezier(0.34, 1.5, 0.64, 1); }
+.star-ico { object-fit: contain; }
+.star-ico.is-off { filter: grayscale(1) opacity(0.6); }
+.magnet img { height: auto; }
+
+/* tiket di Beranda */
+.hero-ticket { transition: rotate 0.4s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.hero-ticket:hover { rotate: 3deg; }
+.ticket-layer { translate: calc(var(--n) * 14px) calc(var(--n) * 14px); transition: translate 0.4s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.hero-ticket:hover .ticket-layer { translate: calc(var(--n) * 19px) calc(var(--n) * 17px); }
+
+@keyframes rise { from { opacity: 0; translate: 0 22px; } }
+@keyframes from-right { from { opacity: 0; translate: 28px 8px; } }
+@keyframes from-left { from { opacity: 0; translate: -28px 8px; } }
+@media (prefers-reduced-motion: reduce) { #root *, .bubble-me, .bubble-bot { animation-delay: 0s !important; } }

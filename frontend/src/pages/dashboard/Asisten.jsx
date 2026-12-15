@@ -22,13 +22,13 @@ let uid = 0
 function Bubble({ m, onRetry }) {
   if (m.role === 'user')
     return (
-      <div className="ml-auto max-w-[85%] border-2 border-ink bg-neon px-4 py-3 text-[15px] shadow-btn">
+      <div className="bubble-me ml-auto max-w-[85%] border-2 border-ink bg-neon px-4 py-3 text-[15px] shadow-btn">
         {m.text}
       </div>
     )
   if (m.error) {
     return (
-      <div role="alert" className="max-w-[92%] border-2 border-ink bg-pink/25 p-4">
+      <div role="alert" className="bubble-bot max-w-[92%] border-2 border-ink bg-pink/25 p-4">
         <div className="flex gap-3">
           <StickerCloud size={44} />
           <div>
@@ -48,7 +48,7 @@ function Bubble({ m, onRetry }) {
     )
   }
   return (
-    <div className="max-w-[92%] border-2 border-ink bg-white p-4 shadow-cardsm">
+    <div className="bubble-bot max-w-[92%] border-2 border-ink bg-white p-4 shadow-cardsm">
       <p className="label-caps mb-1.5 text-[10px] text-rust">Asisten AI · {formatClock(m.at)}</p>
       <p className="whitespace-pre-line text-[15px] leading-relaxed">{m.text}</p>
       {(m.sources?.length > 0 || m.intent) && (
@@ -116,7 +116,7 @@ export default function Asisten() {
 
   const s = ctx.data
   return (
-    <div className="grid gap-6 xl:grid-cols-[1fr_340px]">
+    <div className="grid gap-6 xl:grid-cols-[1fr_340px] [&>*]:min-w-0">
       <section
         aria-label="Percakapan dengan asisten"
         className="flex min-h-[70vh] flex-col border-2 border-ink bg-card shadow-card"
@@ -154,7 +154,12 @@ export default function Asisten() {
         <div className="border-t-2 border-ink p-4">
           <div className="mb-3 flex flex-wrap gap-2">
             {SUGGEST.map((t) => (
-              <Chip key={t} disabled={busy} onClick={() => send(t)} className="!min-h-9 !text-[11px]">
+              <Chip
+                key={t}
+                disabled={busy}
+                onClick={() => send(t)}
+                className="!min-h-10 max-w-full whitespace-normal py-1.5 text-left !text-[11px]"
+              >
                 {t}
               </Chip>
             ))}

@@ -49,7 +49,7 @@ export default function Masuk() {
       eyebrow="Selamat datang kembali"
       title="Masuk pakai email"
       intro="Masuk dulu untuk reservasi meja."
-      word="Dulu."
+      word="Masuk dulu."
       aside="Biar tiketmu tersimpan dan gampang dicek."
     >
       <form onSubmit={onSubmit} noValidate className="space-y-5" aria-label="Masuk">

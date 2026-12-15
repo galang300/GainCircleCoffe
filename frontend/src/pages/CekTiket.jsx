@@ -1,19 +1,25 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { useAuth } from '../app/AuthContext'
+import { useMyTickets } from '../features/reservation/useMyTickets'
 import Ticket from '../features/reservation/Ticket'
 import { TicketActions } from './ReservasiTiket'
 import Button from '../components/ui/Button'
 import { TextField } from '../components/ui/Fields'
 import { StickerCalendar } from '../components/brand/Stickers'
 import { reservationApi } from '../lib/api'
-import { ENV } from '../lib/constants'
+import { ENV, slotById } from '../lib/constants'
+import { formatDateShort } from '../lib/format'
 import { mmss, useCountdown, useDocTitle } from '../lib/hooks'
 import { toAppError } from '../lib/errors'
 import { ticketLookupSchema } from '../lib/schemas'
 
 export default function CekTiket() {
   useDocTitle('Cek e-ticket')
+  const { user } = useAuth()
+  const mine = useMyTickets()
   const [state, setState] = useState({ kind: 'idle' }) // idle | loading | found | missing | limited | error
   const [wait] = useCountdown(
     state.kind === 'limited' ? state.retry : 0,
@@ -129,9 +135,37 @@ export default function CekTiket() {
               </Button>
             </div>
           )}
-          {(state.kind === 'idle' || state.kind === 'loading') && (
-            <div className="hidden min-h-64 place-items-center border-2 border-dashed border-line text-center text-sm text-muted lg:grid">
-              {busy ? 'Memeriksa tiketmu…' : 'Hasil pencarian tampil di sini.'}
+          {state.kind === 'idle' && mine.length > 0 && (
+            <div className="border-2 border-ink bg-card p-5 shadow-card">
+              <h2 className="text-3xl">Tiketmu, tanpa kode</h2>
+              <ul className="mt-3 max-h-80 space-y-3 overflow-y-auto pr-1">
+                {mine.map((r) => (
+                  <li key={r.code}>
+                    <Link
+                      to={`/reservasi/tiket/${r.code}`}
+                      className="flex items-center gap-4 border-2 border-ink bg-cream p-3"
+                    >
+                      <span className="font-display text-4xl text-orange">{r.table}</span>
+                      <span className="min-w-0 text-sm">
+                        <b className="block">{formatDateShort(r.date)}</b>
+                        {slotById(r.slot)?.range} WIB · {r.code}
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {(state.kind === 'loading' || (state.kind === 'idle' && mine.length === 0)) && (
+            <div className="grid min-h-40 place-items-center border-2 border-dashed border-line text-center p-4 text-sm text-muted lg:min-h-64">
+              <p>
+                {busy ? 'Memeriksa tiketmu…' : 'Hasil pencarian tampil di sini.'}
+                {!user && !busy && (
+                  <Link className="mt-2 block font-bold text-ink underline" to="/masuk?next=/cek-tiket">
+                    Lupa kode? Masuk untuk melihat tiketmu.
+                  </Link>
+                )}
+              </p>
             </div>
           )}
         </div>

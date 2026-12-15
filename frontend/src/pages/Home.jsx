@@ -2,14 +2,10 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import Button from '../components/ui/Button'
 import { ErrorState, Skeleton } from '../components/ui/Feedback'
-import { Tag } from '../components/ui/Pill'
-import {
-  StickerBooked,
-  StickerCalendar,
-  StickerCassette,
-  StickerCup,
-  StarIcon,
-} from '../components/brand/Stickers'
+import { Arrow, LiveStatus, useHomeMotion } from '../components/brand/motion'
+import { StickerBooked, StickerCalendar, StickerCassette, StickerCup } from '../components/brand/Stickers'
+import { useMyTickets } from '../features/reservation/useMyTickets'
+import gainMark from '../assets/brand/logo2.svg'
 import FloorPlan, { Legend } from '../features/reservation/FloorPlan'
 import { useAvailability, useTables } from '../features/reservation/hooks'
 import { ADDRESS, ENV, OPEN_TEXT, SLOTS, TABLE_STATUS, slotById } from '../lib/constants'
@@ -22,12 +18,53 @@ const Eyebrow = ({ children, dark }) => (
   <p className={cx('font-serif text-xl md:text-2xl', dark ? 'text-cream' : 'text-ink')}>{children}</p>
 )
 
+function HeroTicket() {
+  const tickets = useMyTickets()
+  const t = tickets[0]
+  const layers = Math.min(tickets.length - 1, 3)
+  return (
+    <Link
+      to={t ? `/reservasi/tiket/${t.code}` : '/cek-tiket'}
+      aria-label={t ? `Tiket terakhirmu ${t.code}, meja ${t.table}` : 'Buka halaman cek e-ticket'}
+      className="hero-ticket relative block rotate-[-4deg]"
+    >
+      {Array.from({ length: Math.max(layers, 0) }, (_, i) => (
+        <span
+          key={i}
+          aria-hidden="true"
+          className="ticket-layer absolute inset-0 border-2 border-ink bg-yellow"
+          style={{ '--n': layers - i }}
+        />
+      ))}
+      <span className="relative block border-2 border-ink bg-yellow p-5 shadow-card">
+        <span className="block font-serif text-lg font-bold">
+          <span>Your table</span>
+          {tickets.length > 1 && ` · ${tickets.length} tiket`}
+        </span>
+        <span className="flex items-end justify-between gap-3">
+          <span className="font-display text-[96px] leading-[.85]">{t ? t.table : 'T05'}</span>
+          <span className="pb-1 text-right">
+            <span className="label-caps block text-xs">Kode reservasi</span>
+            <span className="block font-display text-2xl">{t ? t.code : 'GC-2611-0187'}</span>
+          </span>
+        </span>
+        <span className="mt-3 flex items-center justify-between gap-2 border-t-2 border-dashed border-ink pt-3">
+          <span className="font-display text-lg uppercase">{formatDateShort(t ? t.date : todayWIB())}</span>
+          <span className="label-caps text-xs">
+            {t ? `${slotById(t.slot)?.range} WIB` : '19.00 – 21.00 · contoh tiket'}
+          </span>
+        </span>
+      </span>
+    </Link>
+  )
+}
+
 function Hero() {
-  const today = todayWIB()
   return (
     <section className="relative overflow-hidden border-b-[3px] border-ink bg-orange">
       <div className="container-page grid gap-10 py-12 md:py-16 lg:grid-cols-[1.45fr_1fr] lg:items-center">
         <div>
+          <LiveStatus />
           <p className="label-caps text-[11px]">Reservasi meja online · Gain Circle Coffee</p>
           <h1 className="mt-3 text-[76px] leading-[.88] text-ink sm:text-[120px] lg:text-[150px]">
             Book your{' '}
@@ -47,31 +84,18 @@ function Hero() {
             </Button>
           </div>
         </div>
-        <div className="relative mx-auto w-full max-w-sm pt-6 lg:max-w-none" aria-hidden="true">
+        <div className="relative mx-auto w-full max-w-sm pt-6 lg:max-w-none">
           <div className="absolute -right-3 -top-7 z-10 hidden sm:block">
-            <StickerCalendar size={92} rotate={8} />
+            <StickerCalendar size={104} rotate={8} />
           </div>
-          <div className="rotate-[-4deg] border-2 border-ink bg-yellow p-5 shadow-card">
-            <p className="font-serif text-lg font-bold">Your table</p>
-            <div className="flex items-end justify-between gap-3">
-              <p className="font-display text-[96px] leading-[.85]">T05</p>
-              <div className="pb-1 text-right">
-                <p className="label-caps text-[10px]">Kode reservasi</p>
-                <p className="font-display text-2xl">GC-2611-0187</p>
-              </div>
-            </div>
-            <div className="mt-3 flex items-center justify-between border-t-2 border-dashed border-ink pt-3">
-              <p className="font-display text-lg uppercase">{formatDateShort(today)}</p>
-              <p className="label-caps text-[10px]">19.00 – 21.00 · contoh tiket</p>
-            </div>
-          </div>
+          <HeroTicket />
           <div className="mt-5 flex justify-end pr-4">
-            <StickerCassette size={130} rotate={0} />
+            <StickerCassette size={140} />
           </div>
         </div>
       </div>
       <p className="container-page pb-5 text-right text-xs font-extrabold uppercase tracking-wide">
-        Buka setiap hari {OPEN_TEXT}
+        Tiap hari, {OPEN_TEXT}
       </p>
     </section>
   )
@@ -98,9 +122,7 @@ function Steps() {
               <p className="font-display text-7xl leading-none text-orange">0{i + 1}</p>
               <h3 className="mt-3 text-3xl">{t}</h3>
               <p className="mt-2 max-w-xs text-[15px] text-muted">{d}</p>
-              <Tag className="mt-4" rotate={0}>
-                {tag}
-              </Tag>
+              <p className="mt-4 font-serif text-base font-bold italic">{tag}</p>
             </li>
           ))}
         </ol>
@@ -189,7 +211,7 @@ function FloorPreview() {
             </select>
           </div>
         </div>
-        <div className="mt-6 grid gap-8 lg:grid-cols-[1fr_320px]">
+        <div className="mt-6 grid gap-8 lg:grid-cols-[1fr_320px] [&>*]:min-w-0">
           <div className="border-2 border-cream bg-card text-ink">
             <div className="flex items-center justify-between border-b-2 border-ink bg-orange px-4 py-2">
               <span className="font-display text-xl uppercase">Denah Gain Circle</span>
@@ -289,7 +311,7 @@ function Community() {
             <h2 className="mt-1 text-6xl md:text-8xl">Komunitas &amp; event</h2>
           </div>
           <div className="hidden md:block">
-            <StickerCup size={110} rotate={8} />
+            <StickerCup size={96} rotate={8} />
           </div>
         </div>
         <div className="mt-10 grid gap-6 md:grid-cols-3">
@@ -307,14 +329,15 @@ function Community() {
                   href={href}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="label-caps mt-6 inline-block self-start border-2 border-ink bg-white px-3 py-2 text-[11px] text-ink"
+                  className="label-caps mt-6 inline-flex min-h-11 items-center self-start border-2 border-ink bg-white px-3.5 py-2 text-[11px] text-ink"
                 >
-                  {cta} ↗
+                  {cta}
+                  <Arrow />
                 </a>
               ) : (
                 <Link
                   to={href}
-                  className="label-caps mt-6 inline-block self-start border-2 border-ink bg-white px-3 py-2 text-[11px] text-ink"
+                  className="label-caps mt-6 inline-flex min-h-11 items-center self-start border-2 border-ink bg-white px-3.5 py-2 text-[11px] text-ink"
                 >
                   {tag}
                 </Link>
@@ -337,19 +360,20 @@ function Location() {
             <h2 className="mt-1 text-6xl text-ink md:text-8xl">Jam &amp; lokasi</h2>
           </div>
           <div className="hidden md:block">
-            <StickerBooked size={96} />
+            <StickerBooked size={150} rotate={-6} />
           </div>
         </div>
         <div className="mt-10 grid gap-8 lg:grid-cols-2">
           <div className="border-2 border-ink bg-card p-7 shadow-card">
-            <p className="label-caps text-[11px] text-muted">Setiap hari</p>
+            <p className="label-caps text-[11px] text-muted">Tiap hari</p>
             <p className="mt-1 border-b-[3px] border-ink pb-4 font-display text-6xl leading-none sm:text-7xl">
-              07.00 – 00.00 WIB
+              07.00 sampai 00.00
             </p>
             <p className="mt-4 text-xl font-extrabold">{ADDRESS}</p>
             <p className="mt-1 text-[15px] text-muted">Street coffee, dari pagi sampai tengah malam.</p>
             <Button href={ENV.maps} variant="ink" className="mt-6">
-              Buka di Maps ↗
+              Buka di Maps
+              <Arrow />
             </Button>
           </div>
           <a
@@ -375,14 +399,12 @@ function Location() {
               />
             </svg>
             <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-center">
-              <span className="mx-auto grid h-12 w-12 place-items-center rounded-full border-2 border-ink bg-orange">
-                <StarIcon size={22} color="#171210" />
+              <span className="pin-hop relative mx-auto grid h-16 w-16 place-items-center rounded-full border-2 border-ink bg-orange">
+                <img src={gainMark} alt="" className="w-11" />
               </span>
+              <span className="pin-wave mx-auto -mt-2 block h-4 w-14 rounded-[50%] border-2 border-orange" />
               <span className="label-caps mt-2 block bg-card px-2 py-1 text-[10px]">Gain Circle Coffee</span>
             </div>
-            <span className="label-caps absolute bottom-3 right-3 border-2 border-ink bg-neon px-3 py-1.5 text-[11px] group-hover:bg-yellow">
-              Buka peta ↗
-            </span>
           </a>
         </div>
       </div>
@@ -434,7 +456,7 @@ function Faq() {
                   className="flex w-full items-center gap-4 py-5 text-left"
                 >
                   <span
-                    className="grid h-9 w-9 shrink-0 place-items-center border-2 border-ink bg-card font-display text-xl"
+                    className="faq-mark grid h-9 w-9 shrink-0 place-items-center border-2 border-ink bg-card font-display text-xl"
                     aria-hidden="true"
                   >
                     {open === i ? '−' : '+'}
@@ -447,11 +469,11 @@ function Faq() {
                   </span>
                 </button>
               </h3>
-              {open === i && (
-                <p id={`faq-${i}`} className="pb-5 pl-[52px] text-[15px] text-muted">
-                  {a}
-                </p>
-              )}
+              <div id={`faq-${i}`} className={cx('faq-body', open === i && 'open')}>
+                <div className="overflow-hidden">
+                  <p className="pb-5 pl-[52px] text-[15px] text-muted">{a}</p>
+                </div>
+              </div>
             </div>
           ))}
         </div>
@@ -462,6 +484,7 @@ function Faq() {
 
 export default function Home() {
   useDocTitle('')
+  useHomeMotion()
   return (
     <>
       <Hero />

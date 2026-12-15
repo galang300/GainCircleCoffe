@@ -223,16 +223,18 @@ export default function DaftarReservasi() {
                   <button
                     type="button"
                     onClick={() => nav({ pathname: r.code, search: sp.toString() })}
-                    className="flex w-full items-center gap-4 px-4 py-4 text-left"
+                    className="flex w-full items-center gap-3 px-4 py-4 text-left"
                   >
-                    <span className="font-display text-3xl text-orange">{slotById(r.slot)?.short}</span>
+                    <span className="shrink-0 font-display text-3xl text-orange">{slotById(r.slot)?.short}</span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate font-bold">{r.name}</span>
-                      <span className="text-xs text-muted">
+                      <span className="block font-bold leading-snug">{r.name}</span>
+                      <span className="block whitespace-nowrap text-xs text-muted">
                         {r.table} · {r.guests} tamu
                       </span>
                     </span>
-                    <ResStatus status={r.status} />
+                    <span className="shrink-0">
+                      <ResStatus status={r.status} />
+                    </span>
                   </button>
                 </li>
               ))}
