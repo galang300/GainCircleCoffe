@@ -57,6 +57,7 @@ const needAuth = (ctx, roles) => {
 }
 const staffOnly = (c) => needAuth(c, ['staff', 'owner'])
 const ownerOnly = (c) => needAuth(c, ['owner'])
+const resItemWithCreated = (r) => ({ ...resItem(r), created_at: r.createdAt })
 const resItem = (r) => ({
   code: r.code,
   name: r.name,
@@ -239,6 +240,40 @@ const routes = [
   ],
   ['POST', '/auth/logout', () => ok({})],
   [
+    'PATCH',
+    '/auth/me',
+    (c) => {
+      needAuth(c)
+      const { name, phone } = c.body
+      const fields = {}
+      if (!name || name.trim().length < 2) fields.name = 'Nama minimal 2 huruf'
+      if (!normalizePhone(phone)) fields.phone = 'Format nomor HP tidak valid. Contoh: 0812xxxxxxxx'
+      if (Object.keys(fields).length)
+        throw new Fail(422, 'VALIDATION', 'Ada isian yang perlu diperbaiki.', { fields })
+      c.user.name = name.trim()
+      c.user.phone = normalizePhone(phone)
+      return ok(publicUser(c.user))
+    },
+  ],
+  [
+    'POST',
+    '/auth/change-password',
+    (c) => {
+      needAuth(c)
+      const { current_password: cur, new_password: next } = c.body
+      if (cur !== c.user.password)
+        throw new Fail(422, 'INVALID_CURRENT_PASSWORD', 'Kata sandi saat ini salah', {
+          fields: { current_password: 'Kata sandi saat ini salah' },
+        })
+      if ((next || '').length < 8)
+        throw new Fail(422, 'VALIDATION', 'Ada isian yang perlu diperbaiki.', {
+          fields: { new_password: 'Minimal 8 karakter' },
+        })
+      c.user.password = next
+      return ok({})
+    },
+  ],
+  [
     'GET',
     '/auth/me',
     (c) => {
@@ -352,7 +387,7 @@ const routes = [
         c.query.status === 'history'
           ? mine.filter((r) => !up(r)).sort((a, b) => -byTime(a, b))
           : mine.filter(up).sort(byTime)
-      const p = paginate(list.map(resItem), c.query.page, 5)
+      const p = paginate(list.map(resItemWithCreated), c.query.page, 5)
       return ok(p)
     },
   ],

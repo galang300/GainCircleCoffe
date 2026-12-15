@@ -59,6 +59,7 @@ export const routes = [
             element: <RequireCustomer />,
             children: [
               { path: 'tiket-saya', ...page(() => import('../pages/TiketSaya')) },
+              { path: 'profil', ...page(() => import('../pages/Profil')) },
               {
                 path: 'reservasi',
                 ...page(() => import('../pages/Reservasi')),

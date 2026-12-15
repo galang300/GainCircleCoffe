@@ -32,6 +32,11 @@ export const MESSAGES = {
   AI_UNAVAILABLE: 'Asisten sedang sibuk (kuota API). Coba lagi sebentar ya.',
   MODEL_UNAVAILABLE: 'Model gagal menghitung prediksi.',
   FILE_INVALID: 'File tidak valid.',
+  RESERVATION_LIMIT: 'Batas reservasi aktif untuk akunmu tercapai. Selesaikan atau batalkan salah satu dulu.',
+  BAD_JSON: 'Data yang dikirim tidak valid. Muat ulang halaman lalu coba lagi.',
+  PAYLOAD_TOO_LARGE: 'Data yang dikirim terlalu besar.',
+  INVALID_CURRENT_PASSWORD: 'Kata sandi saat ini salah',
+  NOT_ALLOWED: 'Tindakan ini belum bisa dilakukan.',
 }
 
 const byStatus = (s) =>

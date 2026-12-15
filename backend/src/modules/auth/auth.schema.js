@@ -39,9 +39,44 @@ export const registerSchema = Joi.object({
   }),
 })
 
+const phoneRule = Joi.string()
+  .trim()
+  .required()
+  .custom((value, helpers) => {
+    const normalized = normalizePhone(value)
+    if (!normalized) return helpers.error('phone.invalid')
+    return normalized
+  })
+  .messages({
+    'string.empty': 'Nomor HP wajib diisi',
+    'any.required': 'Nomor HP wajib diisi',
+    'phone.invalid': 'Format nomor HP tidak valid. Contoh: 0812xxxxxxxx',
+  })
+
+export const updateProfileSchema = Joi.object({
+  name: Joi.string().trim().min(2).max(120).required().messages({
+    'string.empty': 'Nama wajib diisi',
+    'string.min': 'Nama minimal 2 huruf',
+    'any.required': 'Nama wajib diisi',
+  }),
+  phone: phoneRule,
+})
+
+export const changePasswordSchema = Joi.object({
+  current_password: Joi.string().min(1).max(128).required().messages({
+    'string.empty': 'Kata sandi saat ini wajib diisi',
+    'any.required': 'Kata sandi saat ini wajib diisi',
+  }),
+  new_password: Joi.string().min(8).max(128).required().messages({
+    'string.empty': 'Kata sandi baru wajib diisi',
+    'string.min': 'Minimal 8 karakter',
+    'any.required': 'Kata sandi baru wajib diisi',
+  }),
+})
+
 export const loginSchema = Joi.object({
   email: emailRule,
-  password: Joi.string().min(1).required().messages({
+  password: Joi.string().min(1).max(128).required().messages({
     'string.empty': 'Kata sandi wajib diisi',
     'any.required': 'Kata sandi wajib diisi',
   }),
