@@ -12,7 +12,7 @@ export const requireAuth = asyncHandler(async (req, _res, next) => {
   const token = authHeader.slice(7).trim()
   let payload
   try {
-    payload = jwt.verify(token, env.jwtSecret)
+    payload = jwt.verify(token, env.jwtSecret, { algorithms: ['HS256'] })
   } catch {
     throw new AppError(401, 'UNAUTHORIZED', 'Sesi berakhir. Masuk lagi untuk melanjutkan.')
   }

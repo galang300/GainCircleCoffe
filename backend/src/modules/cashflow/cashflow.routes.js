@@ -2,6 +2,7 @@ import { Router } from 'express'
 import { requireAuth, requireRole } from '../../middleware/auth.js'
 import { validate } from '../../middleware/validate.js'
 import { asyncHandler, ok } from '../../utils/errors.js'
+import { assistantLimiter } from '../../middleware/rateLimit.js'
 import * as assistantService from './assistant.service.js'
 import { assistantMessageSchema, cashflowQuerySchema } from './cashflow.schema.js'
 import * as cashflowService from './cashflow.service.js'
@@ -61,6 +62,7 @@ router.get(
 router.post(
   '/assistant/messages',
   ...ownerOnly,
+  assistantLimiter,
   validate(assistantMessageSchema),
   asyncHandler(async (req, res) =>
     ok(res, await assistantService.sendMessage(req.user.id, req.body.text)),
